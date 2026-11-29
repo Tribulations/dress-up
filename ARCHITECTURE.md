@@ -71,13 +71,16 @@ since v0.1.2 (`MIGRATION_1_2`: the old garments table is renamed, copied into th
 row and its category link are in the new tables), version 3 since v0.2.0 (a Room auto-migration: it only adds outfit
 rating columns and the outfit-aspect and diary tables), version 4 since v0.2.1 (auto-migration: outfit backgrounds and
 garment rotation on the board), version 5 since v0.2.2 (auto-migration: `colourKey` renamed to `colourKeys`, the lock
-of outfit items).
+of outfit items), version 6 since v0.2.3 (auto-migration: size, brand, bought and the tags table).
 
 - **Garment** (`garments`): id, **name (optional**, e.g. "Coola favvis tröjan", at most 40 characters),
   **description (optional**, 500), colourKeys (optional, §5 Colour), photoFileName (optional), **cutoutFileName** (optional, the
   photo with its background removed, §7.5), ratingHalfStars (optional, 1..10), **review (optional**, 2000), liked,
-  createdAtMillis. Blank texts are stored as null. More optional fields (brand, size, price, material) can be added
-  when a feature needs them, with a migration.
+  createdAtMillis. Blank texts are stored as null. Since v0.2.3 also **size**, **brand** and **bought** (each
+  optional, one value, 30 characters). More optional fields (price, material) can be added when a feature needs them.
+- **Tags** (`garment_tags`: garmentId, tag, position; v0.2.3): any number of free texts ("Summer", "Wool"). A category
+  says what a garment *is*; size, brand, bought and tags are facts *about* it. They are plain text with no table of
+  values: what can be picked is what other garments have, and case doesn't matter (`GarmentDetails`, `GarmentField`).
 - **A garment's categories** (`garment_categories`: garmentId, categoryId, position): **at least one, possibly
   several** (e.g. Sweater + Sportswear). Position 0 is the **main** category: it is shown first, used for sorting, and
   stands in as the title when the garment has no name. Added 2026-11-19 (before: exactly one category per garment).
@@ -87,10 +90,11 @@ of outfit items).
 - **Category** (`categories`): id, name, builtInKey, hidden, sortOrder. A **built-in list** (T-shirt, Shirt, Sweater,
   Hoodie, Jacket, Coat, Pants, Jeans, Shorts, Skirt, Dress, Shoes, Accessory) is seeded when the database is created;
   `builtInKey` marks them and must never change. **The user's own** categories have `builtInKey = null`. Built-in
-  ones can only be hidden; the user's own can also be renamed and deleted. Names are unique (case-insensitive), at
+  ones can only be hidden (removing one hides it); the user's own can also be renamed and deleted. Names are unique (case-insensitive), at
   most 30 characters.
 - The garment-category link's category foreign key is **RESTRICT**: a category in use can't be deleted, so no garment
-  ever loses its last category. Deleting a garment removes its links and aspect ratings (CASCADE).
+  ever loses its last category. Categories in use are removed, merged or turned into a detail by `planCategoryChange`
+  (§7.9). Deleting a garment removes its links and aspect ratings (CASCADE).
 - **Rating:** **both** a star rating (½ to 5 stars, in half steps) **and** a separate like (heart), each optional.
 - **Colours** (several since v0.2.2): none, one or more of a fixed list (`GarmentColour`: black, white, grey, beige,
   brown, red, pink, orange, yellow, green, blue, navy, purple, multicolour), in the order picked (the first is the
@@ -170,8 +174,20 @@ those go into an export.
 2. The result is imported at once: decoded with `ImageDecoder` (applies the EXIF rotation), downscaled, written to
    `files/photos/<uuid>.jpg`.
 3. Optionally a **name** and a **description**; one or more **categories** (required; the first picked is the main one,
-   marked "(main)"; **New category** adds one from the editor); optionally one or more colours (tap to add, tap again to take away; **None** clears them). Then **Save**. A new garment then
+   marked "(main)"; tapping another makes it the main one); optionally one or more colours (tap to add, tap again to take away; **None** clears them); optionally **size, brand, bought and tags** (v0.2.3). Then **Save**. A new garment then
    opens its page; an edit returns to it.
+
+Picking (v0.2.3): the editor shows only what is picked, a few suggestions, and **Search or create…**, which opens the
+shared `PickerSheet` (`core:ui`): search (ignoring accents and small typos), most used first, then everything with its
+garment count. What isn't found can be created on the spot; hidden categories only turn up in a search. The wardrobe
+filter and the Categories screen use the same sheet.
+
+Suggestions (`suggestCategories`, `suggestValues` in `core:model`) come only from the user's own wardrobe, on the
+device, and are only offered, never filled in: what the name mentions, what was picked together with it before, the
+sizes of the same kind of garment, and what the latest garments have.
+
+Text fields show what is typed at once (`rememberTypedText`) and send it to the ViewModel; showing the ViewModel's
+state instead loses letters when typing fast.
 
 Never losing work or photos:
 
@@ -199,10 +215,12 @@ aspects, review, like) with `GarmentAspect` or `OutfitAspect` as `A`; the detail
 
 ### 7.3 Browse the wardrobe (built in v0.1.0)
 
-A grid of 2:3 photo tiles (adaptive, about three columns on a phone), newest first. Filter chips: **Liked**, then
-each category in use, then each colour in use (only chips that give a result). Several chips of one kind mean "any of
-them"; different kinds combine. A garment with several categories matches the chip of any of them, and one with
-several colours (v0.2.2) the chip of any of its colours. Sort: newest, oldest, highest rated (unrated
+A grid of 2:3 photo tiles (adaptive, about three columns on a phone), newest first. Filter chips (since v0.2.3 one
+per kind, however many categories there are): **Liked**, **Category**, **Colour**, **Size**, **Brand**, **Bought**,
+**Tags**, the kinds some garment has. Each opens a `PickerSheet`; a choice that would give nothing together with the
+other filters is left out, and what is picked shows in a second row, a tap from being removed. Several choices of one
+kind mean "any of them"; different kinds combine. Sorted by category, the grid has a header per category. A garment with several categories matches any of them, and one with
+several colours (v0.2.2) any of its colours. Sort: newest, oldest, highest rated (unrated
 last), by (main) category, **most worn** and **least worn** (v0.2.1; counted from the diary, never-worn garments
 count as least worn; on equal counts the more recently worn first). A new sort or filter scrolls the grid to the top;
 coming back from a garment keeps the place. A tile shows the cut-out when there is one (whole, on the app's own soft backdrop),
@@ -310,6 +328,15 @@ chooses the place (Downloads, Google Drive, …) and the app needs no permission
   import stays on the screen with its reason.
 
 
+### 7.9 Clean up categories (built in v0.2.3)
+
+Settings → Categories. Removing a category that garments use offers **Move them to…** (also **Merge into…**) or **Just
+remove it**; **Turn into…** makes it a size, brand, place or tag of its garments ("Size 7" → size 7). The rules are one
+pure function, `planCategoryChange` (`core:model`): the dialogs show its counts before anything happens, and
+`CategoryRepository.change` runs it again in one transaction. No garment is deleted or left without a category: one
+that would be gets a category the user picks, and one that already has another value is left alone unless the user
+chooses to replace it. A category is only deleted (a built-in one: hidden) once no garment uses it.
+
 ## 8. Navigation & screens
 
 | Route | Screen |
@@ -325,7 +352,7 @@ chooses the place (Downloads, Google Drive, …) and the app needs no permission
 | `backup` | Export the active profile, import one |
 | `garment/{id}` | Garment page: picture (cut-out or photo) and **Remove background / Use the original photo**; then the **name as the title** with its categories (and colour) underneath, description, date added, rating, like, wear history and Log wear, the aspect ratings and the review; edit and delete |
 | `editor?id={id}` | Add (no id) or edit a garment |
-| `categories` | Your categories (show/hide, rename, delete) and built-in ones (show/hide) |
+| `categories` | All categories with their garment counts, searchable; per category or for several at once: merge, turn into a detail, remove; also rename (own) and hide/show |
 | `settings` | Profiles, Categories, Export & import, version |
 | `profiles` | Your profiles (switch, rename, delete, new) and the test user (create/switch, reset, delete) |
 

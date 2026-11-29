@@ -164,6 +164,8 @@ class CategoriesViewModel(private val categories: CategoryRepository, garments: 
         val dialog = overlay.value.dialog ?: return
         val change = dialog.change ?: return
         if (change is CategoryChange.TurnInto && change.values.values.any { cleanValue(it) == null }) return
+        // Nothing to turn: going on would only delete the category, which nobody asked for.
+        if (change is CategoryChange.TurnInto && uiState.value.plan?.changed.isNullOrEmpty()) return
         apply(dialog.ids, change)
     }
 

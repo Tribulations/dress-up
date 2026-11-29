@@ -7,7 +7,7 @@ diary, rate and review your garments, put them in lists and see statistics about
 inspiration from **Letterboxd**: what Letterboxd does for the films you watch, dress-up does for the clothes in
 your wardrobe.
 
-> **Current state (2026-11-23): v0.2.2 released** (milestones M1, the wardrobe, and M2, the diary and backup: outfits
+> **Current state (2026-11-29): v0.2.3 released** (milestones M1, the wardrobe, and M2, the diary and backup: outfits
 > with ratings, a wear diary with occasions, wear counts, export and import, plus profiles, a test user and cut-outs).
 > Download the APK from [GitHub releases](https://github.com/Tribulations/dress-up/releases). Tested on the emulator;
 > not yet on the phone (STATUS.md). Next: lists and statistics (M3).
@@ -28,6 +28,9 @@ your wardrobe.
 | Diary: log an outfit or garments worn on a date, with an occasion ("Christmas Eve") and a note; a list by month | 🧪 Built in v0.2.0, tested on the emulator |
 | Wear counts and wear history on garment and outfit pages | 🧪 Built in v0.2.0, tested on the emulator |
 | Export a profile as a zip (readable `profile.yaml` + images) and import one as a new profile, also on the first start | 🧪 Built in v0.2.0 (first start v0.2.1), tested on the emulator |
+| Size, brand, where it was bought and tags per garment, with suggestions from your own wardrobe | 🧪 Built in v0.2.3, tested on the emulator |
+| Clean up categories: merge, turn into a detail, remove (also ones in use), several at once | 🧪 Built in v0.2.3, tested on the emulator |
+| One searchable picker for filtering and for picking categories and details | 🧪 Built in v0.2.3, tested on the emulator |
 | Categories: built-in list (pants, shirt, …) plus your own; hide, rename, delete | 🧪 Built in v0.1.0, tested on the emulator |
 | Wardrobe grid: photo tiles, filter (liked, category, colour; a garment with several colours under each) and sort (also most and least worn since v0.2.1) | 🧪 Built in v0.1.0, tested on the emulator |
 | Garment page: big photo, details, star rating (with halves) and a like, edit, delete | 🧪 Built in v0.1.0, tested on the emulator |

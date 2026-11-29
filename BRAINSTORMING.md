@@ -90,7 +90,7 @@ milestone split is still a draft:
 
 Newest first. Each entry is dated.
 
-### 2026-11-29: Categories that stay manageable, and more garment details
+### 2026-11-29: Categories that stay manageable, and more garment details (built in v0.2.3)
 
 The user has added many categories, and the filter row and the editor's list have become long and messy. Asked for:
 1. Removing categories.
@@ -98,7 +98,7 @@ The user has added many categories, and the filter row and the editor's list hav
 3. Help with good suggestions while filling in a garment.
 4. More details than categories, e.g. size ("size 7") and where it was bought ("second hand").
 
-**Proposed, not decided:** (a) a searchable picker sheet, most used first, for both the wardrobe filter and the editor,
+**Decided the same day** (also brand and tags; ARCHITECTURE.md §5, §7.1, §7.3, §7.9): (a) a searchable picker sheet, most used first, for both the wardrobe filter and the editor,
 with "Create …" when nothing matches; (b) deleting a category in use by moving its garments to another one, or just
 removing it from those that keep another category, and merging two categories; built-in ones are still only hidden;
 (c) size, brand and where bought as own optional fields, with a way to turn existing categories into them; (d)

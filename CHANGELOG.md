@@ -7,13 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-11-29
+
+### Added
+- **Size, brand, where it was bought and tags** for a garment, all optional. They show on its page, can be filtered by
+  in the wardrobe, and are in the export.
+- **Suggestions** while adding a garment: categories, sizes, brands and tags based on its name and on what your similar
+  and latest garments have. Worked out on the phone, and only ever offered.
+- **Clean up categories** (Settings → Categories): **remove** one even if garments use it (move them to another
+  category, or just remove it), **merge** categories, or **turn** one into a size, brand, place or tag ("Size 7" becomes
+  size 7). **Select** does it for several at once, the unused ones first. No garment is ever deleted or left without a
+  category, and a size or brand you already filled in is only replaced if you say so.
+- **Search** for categories, everywhere you pick one; small typos and accents don't matter. What isn't found can be
+  created right there.
+
 ### Changed
+- The wardrobe's filter row has **one chip per kind** (Category, Colour, Size, …) instead of one per category. Each
+  opens a searchable list with the most used first and how many garments each gives. What you picked shows underneath,
+  a tap from being removed.
+- Sorting the wardrobe by category shows a header per category.
+- In the garment editor, tap a picked category to make it the main one.
+- A hidden category can still be found by searching for it.
 - **Code (no visible change):** export, import and the test user share one mapping between the database and
   `profile.yaml`; the test user is now filled through the importer, so every Reset also tests the import.
 - **Code:** garments and outfits share one ratings type (overall, aspects, review, like) from the model to the screens.
 - **Code:** the editors keep their unsaved inputs as one value (`SavedDraft`) instead of a key per field.
 - **Code:** the delete confirmation, snackbar messages, empty-screen messages, list headers and date formatting are
   shared `core:ui` components instead of copies in each feature.
+
+### Fixed
+- Text fields could lose or swap letters when typing fast.
 
 ## [0.2.2] - 2026-11-23
 

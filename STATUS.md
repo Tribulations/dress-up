@@ -8,17 +8,17 @@ Update this file whenever work starts, finishes or is verified.
 An item only counts as **tested** when it has been verified through automated tests,
 on a real device, or both. Record how it was tested.
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-11-29_
 
 ---
 
 ## 🚧 Currently working on
 
-_Nothing. v0.2.2 (layers, lock and easier gestures in the outfit editor, several colours per garment) is released; M3 is next._
+_Nothing. v0.2.3 (searchable categories, clean-up, size, brand, bought and tags, suggestions) is released; M3 is next._
 
 ## 🧪 Implemented, not yet tested
 
-- **Everything in v0.1.0–v0.2.2 on the user's phone (Galaxy S20).** Only tested on the emulator so far (below). Things
+- **Everything in v0.1.0–v0.2.3 on the user's phone (Galaxy S20).** Only tested on the emulator so far (below). Things
   worth checking on the real phone: the Samsung camera app returns the photo, portrait photos are upright, the grid
   with real photos, **Remove background on real photos** (the emulator only had flat, made-up pictures, and its model
   download is the first one on that phone), pinching on the outfit board with real fingers, **export to and import
@@ -37,7 +37,16 @@ _Nothing. v0.2.2 (layers, lock and easier gestures in the outfit editor, several
 
 ## ✅ Done & tested
 
-- **Refactor for readability and extensibility (2026-11-24, unreleased, no visible change).** Four commits:
+- **Categories that stay manageable, garment details and suggestions (v0.2.3, 2026-11-29).** Unit tests (135 in all):
+  the category plans, suggestions, search, filter choices, the editor and the Categories ViewModel. Release build on
+  the emulator (Android 16), installed over v0.2.2 (database 5 → 6, the old wardrobe was all there): filter sheet with
+  search, active filters, grid headers; a new garment with suggested size and brand and a new tag; a new category from
+  the editor; removing a category whose only garment needed another; turning one into a tag and "Size 7" into size 7
+  over an existing size (left alone until **Replace** was ticked); merging two built-in ones into a third; export and
+  import of the test user (all 33 garments identical in a second export). Found and fixed there: letters lost when
+  typing fast in the search and, by the same cause, in the garment, outfit and diary text fields.
+
+- **Refactor for readability and extensibility (2026-11-24, released in v0.2.3, no visible change).** Four commits:
   one mapping between database rows and `profile.yaml` (`backup/ProfileMapping.kt`), with the test user filled
   through the importer; one `Ratings`/`RatingChange`/`RatingStore` for garments and outfits; editors keep one
   `SavedDraft` (JSON) instead of a key per field, and every ViewModel shares `WhileUiSubscribed`; shared `core:ui`

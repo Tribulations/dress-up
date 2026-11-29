@@ -92,6 +92,14 @@ class CategoriesViewModelTest {
     }
 
     @Test
+    fun `turning a category no garment uses does nothing, so it isn't deleted on the sly`() = runTest {
+        val vm = viewModel()
+        vm.startTurnInto(setOf(SHIRT))
+        vm.confirm()
+        assertTrue(categories.changes.isEmpty())
+    }
+
+    @Test
     fun `while selecting, unused categories come first`() = runTest {
         val vm = viewModel()
         assertEquals(listOf("Pants", "Shirt", "Size 7"), vm.uiState.value.rows.map { it.category.name })

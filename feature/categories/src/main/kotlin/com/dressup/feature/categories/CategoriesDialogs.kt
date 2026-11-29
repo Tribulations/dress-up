@@ -175,7 +175,7 @@ private fun ConfirmChange(title: String, message: String, confirm: String, viewM
 private fun TurnIntoDialog(state: CategoriesUiState, dialog: CategoriesDialog.TurnInto, viewModel: CategoriesViewModel) {
     val change = dialog.change
     val plan = state.plan ?: return
-    val canConfirm = change.values.values.all { cleanValue(it) != null } && (plan.changed.isNotEmpty() || state.users == 0)
+    val canConfirm = change.values.values.all { cleanValue(it) != null } && plan.changed.isNotEmpty()
     AlertDialog(
         onDismissRequest = viewModel::closeDialog,
         title = { Text(stringResource(R.string.categories_turn_title, state.names(dialog.ids))) },
@@ -196,7 +196,13 @@ private fun TurnIntoDialog(state: CategoriesUiState, dialog: CategoriesDialog.Tu
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Text(pluralStringResource(R.plurals.categories_turn_changed, plan.changed.size, plan.changed.size))
+                Text(
+                    if (state.users == 0) {
+                        stringResource(R.string.categories_turn_unused)
+                    } else {
+                        pluralStringResource(R.plurals.categories_turn_changed, plan.changed.size, plan.changed.size)
+                    },
+                )
                 if (plan.needCategory.isNotEmpty()) NeedCategory(plan.needCategory.size, dialog, viewModel)
                 change.replacementId?.let { Text(stringResource(R.string.categories_turn_replacement, state.name(it))) }
                 if (plan.conflicts.isNotEmpty()) {
