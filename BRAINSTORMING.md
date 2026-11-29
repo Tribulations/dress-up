@@ -90,6 +90,20 @@ milestone split is still a draft:
 
 Newest first. Each entry is dated.
 
+### 2026-11-29: Categories that stay manageable, and more garment details
+
+The user has added many categories, and the filter row and the editor's list have become long and messy. Asked for:
+1. Removing categories.
+2. A much easier way to pick a category to filter or sort by, and when adding a garment; maybe a search.
+3. Help with good suggestions while filling in a garment.
+4. More details than categories, e.g. size ("size 7") and where it was bought ("second hand").
+
+**Proposed, not decided:** (a) a searchable picker sheet, most used first, for both the wardrobe filter and the editor,
+with "Create …" when nothing matches; (b) deleting a category in use by moving its garments to another one, or just
+removing it from those that keep another category, and merging two categories; built-in ones are still only hidden;
+(c) size, brand and where bought as own optional fields, with a way to turn existing categories into them; (d)
+suggestions computed on the device from the user's own garments.
+
 ### 2026-11-23 – A garment list in the outfit editor, easier resizing, several colours per garment (built in v0.2.2)
 
 From the user:
