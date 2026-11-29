@@ -70,7 +70,9 @@ import com.dressup.core.model.OutfitItem
 import com.dressup.core.ui.GarmentGallery
 import com.dressup.core.ui.OutfitBoard
 import com.dressup.core.ui.ConfirmDeleteDialog
+import com.dressup.core.model.MAX_OUTFIT_NAME_LENGTH
 import com.dressup.core.ui.SnackbarMessage
+import com.dressup.core.ui.rememberTypedText
 
 /**
  * Makes a new outfit when [outfitId] is null, otherwise edits it. [onDone]: saved (with the outfit's id), or deleted or
@@ -209,9 +211,10 @@ fun OutfitEditorScreen(state: OutfitEditorUiState, onAction: (OutfitEditorAction
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            var name by rememberTypedText(state.name)
             OutlinedTextField(
-                value = state.name,
-                onValueChange = { onAction(OutfitEditorAction.SetName(it)) },
+                value = name,
+                onValueChange = { name = it.take(MAX_OUTFIT_NAME_LENGTH); onAction(OutfitEditorAction.SetName(name)) },
                 label = { Text(stringResource(R.string.outfits_name_optional)) },
                 placeholder = { Text(stringResource(R.string.outfits_name_hint)) },
                 singleLine = true,

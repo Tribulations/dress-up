@@ -70,7 +70,10 @@ import com.dressup.core.ui.SectionLabel
 import com.dressup.core.ui.formatDate
 import java.time.LocalDate
 import com.dressup.core.ui.EmptyMessage
+import com.dressup.core.model.MAX_NOTE_LENGTH
+import com.dressup.core.model.MAX_OCCASION_LENGTH
 import com.dressup.core.ui.SnackbarMessage
+import com.dressup.core.ui.rememberTypedText
 
 private const val DAY_MILLIS = 24L * 60 * 60 * 1000
 
@@ -161,9 +164,10 @@ fun DiaryEditorScreen(
             WornSection(state, onOpenPicker)
             DateSection(state, onDate)
             OccasionSection(state, onOccasion)
+            var note by rememberTypedText(state.note)
             OutlinedTextField(
-                value = state.note,
-                onValueChange = onNote,
+                value = note,
+                onValueChange = { note = it.take(MAX_NOTE_LENGTH); onNote(note) },
                 label = { Text(stringResource(R.string.diary_note_optional)) },
                 placeholder = { Text(stringResource(R.string.diary_note_hint)) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -241,9 +245,14 @@ private fun DateSection(state: DiaryEditorUiState, onDate: (LocalDate) -> Unit) 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OccasionSection(state: DiaryEditorUiState, onOccasion: (String) -> Unit) {
+    var text by rememberTypedText(state.occasion)
+    val set = { occasion: String ->
+        text = occasion.take(MAX_OCCASION_LENGTH)
+        onOccasion(text)
+    }
     OutlinedTextField(
-        value = state.occasion,
-        onValueChange = onOccasion,
+        value = text,
+        onValueChange = set,
         label = { Text(stringResource(R.string.diary_occasion_optional)) },
         placeholder = { Text(stringResource(R.string.diary_occasion_hint)) },
         singleLine = true,
@@ -253,7 +262,7 @@ private fun OccasionSection(state: DiaryEditorUiState, onOccasion: (String) -> U
     if (state.suggestions.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             state.suggestions.forEach { occasion ->
-                AssistChip(onClick = { onOccasion(occasion) }, label = { Text(occasion, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                AssistChip(onClick = { set(occasion) }, label = { Text(occasion, maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
         }
     }
