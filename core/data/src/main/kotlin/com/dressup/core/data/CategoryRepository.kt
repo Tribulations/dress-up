@@ -1,8 +1,11 @@
 package com.dressup.core.data
 
-import com.dressup.core.data.db.CategoryDao
+import androidx.room.withTransaction
 import com.dressup.core.data.db.CategoryEntity
+import com.dressup.core.data.db.DressUpDatabase
 import com.dressup.core.model.Category
+import com.dressup.core.model.CategoryChange
+import com.dressup.core.model.planCategoryChange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -17,8 +20,11 @@ interface CategoryRepository {
 
     suspend fun setHidden(id: Long, hidden: Boolean)
 
-    /** Deletes one of the user's own categories, unless a garment still uses it. */
-    suspend fun delete(id: Long): DeleteCategoryResult
+    /**
+     * Takes the categories in [ids] away from their garments, as [change] says, in one go. Afterwards the ones no
+     * garment uses are deleted, or hidden when they are built-in; the ones some garment had to keep stay.
+     */
+    suspend fun change(ids: Set<Long>, change: CategoryChange)
 }
 
 sealed interface CategoryNameResult {
@@ -27,12 +33,13 @@ sealed interface CategoryNameResult {
     data object Duplicate : CategoryNameResult
 }
 
-enum class DeleteCategoryResult { DELETED, IN_USE, BUILT_IN }
-
 /** The longest category name we accept; longer ones don't fit on a chip. */
 const val MAX_CATEGORY_NAME_LENGTH = 30
 
-internal class RoomCategoryRepository(private val dao: CategoryDao) : CategoryRepository {
+internal class RoomCategoryRepository(private val database: DressUpDatabase) : CategoryRepository {
+    private val dao = database.categoryDao()
+    private val garmentDao = database.garmentDao()
+
     override val categories: Flow<List<Category>> = dao.observeAll().map { list -> list.map { it.toModel() } }
 
     override suspend fun add(name: String): CategoryNameResult {
@@ -51,12 +58,17 @@ internal class RoomCategoryRepository(private val dao: CategoryDao) : CategoryRe
 
     override suspend fun setHidden(id: Long, hidden: Boolean) = dao.setHidden(id, hidden)
 
-    override suspend fun delete(id: Long): DeleteCategoryResult {
-        val category = dao.get(id) ?: return DeleteCategoryResult.DELETED
-        if (category.builtInKey != null) return DeleteCategoryResult.BUILT_IN
-        if (dao.garmentCount(id) > 0) return DeleteCategoryResult.IN_USE
-        dao.delete(id)
-        return DeleteCategoryResult.DELETED
+    override suspend fun change(ids: Set<Long>, change: CategoryChange) = database.withTransaction {
+        planCategoryChange(garmentDao.getAll().map { it.toModel() }, ids, change).changed.forEach { garment ->
+            garmentDao.setCategories(garment.id, garment.categoryIds)
+            garmentDao.setDetails(garment.id, garment.details)
+        }
+        ids.forEach { id ->
+            val category = dao.get(id)
+            if (category != null && dao.garmentCount(id) == 0) {
+                if (category.builtInKey == null) dao.delete(id) else dao.setHidden(id, true)
+            }
+        }
     }
 
     private suspend fun validate(name: String, exceptId: Long): CategoryNameResult? = when {

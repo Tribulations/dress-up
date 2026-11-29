@@ -5,7 +5,7 @@
     <string name="settings_profiles">Profiles</string>
     <string name="settings_profile_active">Using: %1$s</string>
     <string name="settings_categories">Categories</string>
-    <string name="settings_categories_summary">Hide built-in ones, add your own</string>
+    <string name="settings_categories_summary">Add, rename, merge or remove</string>
     <string name="settings_about">About</string>
     <string name="settings_version">dress-up %1$s</string>
     <string name="settings_backup">Export &amp; import</string>

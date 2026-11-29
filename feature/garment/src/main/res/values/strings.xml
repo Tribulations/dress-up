@@ -25,7 +25,18 @@
     <string name="garment_pick_photo">From gallery</string>
     <string name="garment_remove_photo">Remove photo</string>
     <string name="garment_categories_required">Categories</string>
-    <string name="garment_categories_hint">Pick one or more. The first one you pick is the main category; it is shown first and used for sorting.</string>
+    <string name="garment_categories_hint">Pick at least one.</string>
+    <string name="garment_categories_main_hint">The main category is shown first and used for sorting. Tap another to make it the main one.</string>
+    <string name="garment_pick_category">Search or create…</string>
+    <string name="garment_pick_value">Search or create…</string>
+    <string name="garment_unpick">Remove %1$s</string>
+    <string name="garment_details_optional">Details (optional)</string>
+    <string-array name="garment_bought_starters">
+        <item>Second hand</item>
+        <item>Shop</item>
+        <item>Online</item>
+        <item>Gift</item>
+    </string-array>
     <string name="garment_category_main">%1$s (main)</string>
     <string name="garment_name_optional">Name (optional)</string>
     <string name="garment_name_hint">e.g. My favourite sweater</string>
@@ -33,9 +44,6 @@
     <string name="garment_description_hint">Material, where it\'s from, how it fits…</string>
     <string name="garment_colour_optional">Colours (optional, pick one or more)</string>
     <string name="garment_no_colour">None</string>
-    <string name="garment_new_category">New category</string>
-    <string name="garment_category_blank">Enter a name.</string>
-    <string name="garment_category_duplicate">That category already exists.</string>
     <string name="garment_photo_failed">The photo couldn\'t be loaded. Try again.</string>
     <string name="garment_camera_missing">No camera app was found on this phone.</string>
     <string name="garment_save_failed">The garment couldn\'t be saved. Try again.</string>

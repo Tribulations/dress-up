@@ -60,6 +60,11 @@ internal data class GarmentFile(
     val review: String? = null,
     val liked: Boolean = false,
     val added: String? = null,
+    val size: String? = null,
+    val brand: String? = null,
+    /** Where or how it was bought. */
+    val bought: String? = null,
+    val tags: List<String> = emptyList(),
 )
 
 @Serializable

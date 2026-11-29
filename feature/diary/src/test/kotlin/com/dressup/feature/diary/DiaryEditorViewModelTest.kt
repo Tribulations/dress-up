@@ -5,12 +5,12 @@ import androidx.lifecycle.SavedStateHandle
 import com.dressup.core.data.CategoryNameResult
 import com.dressup.core.data.CategoryRepository
 import com.dressup.core.data.CutoutResult
-import com.dressup.core.data.DeleteCategoryResult
 import com.dressup.core.data.DiaryRepository
 import com.dressup.core.data.GarmentRepository
 import com.dressup.core.data.OutfitRepository
 import com.dressup.core.data.photo.PhotoStorage
 import com.dressup.core.model.Category
+import com.dressup.core.model.CategoryChange
 import com.dressup.core.model.DiaryDraft
 import com.dressup.core.model.DiaryEntry
 import com.dressup.core.model.Garment
@@ -211,7 +211,7 @@ class DiaryEditorViewModelTest {
         override suspend fun add(name: String) = CategoryNameResult.Blank
         override suspend fun rename(id: Long, name: String) = CategoryNameResult.Blank
         override suspend fun setHidden(id: Long, hidden: Boolean) = Unit
-        override suspend fun delete(id: Long) = DeleteCategoryResult.DELETED
+        override suspend fun change(ids: Set<Long>, change: CategoryChange) = Unit
     }
 
     private object FakePhotos : PhotoStorage {

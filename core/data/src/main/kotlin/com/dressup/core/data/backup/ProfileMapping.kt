@@ -10,9 +10,11 @@ import com.dressup.core.data.db.OutfitAspectRatingEntity
 import com.dressup.core.data.db.OutfitEntity
 import com.dressup.core.data.db.OutfitItemEntity
 import com.dressup.core.data.db.OutfitWithItems
+import com.dressup.core.data.details
 import com.dressup.core.model.BoardColour
 import com.dressup.core.model.GarmentAspect
 import com.dressup.core.model.GarmentColour
+import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.MAX_DESCRIPTION_LENGTH
 import com.dressup.core.model.MAX_GARMENT_NAME_LENGTH
 import com.dressup.core.model.MAX_NOTE_LENGTH
@@ -54,6 +56,10 @@ internal fun GarmentWithDetails.toFile(): GarmentFile = GarmentFile(
     review = garment.review,
     liked = garment.liked,
     added = isoTime(garment.createdAtMillis),
+    size = garment.size,
+    brand = garment.brand,
+    bought = garment.bought,
+    tags = details().tags,
 )
 
 internal fun OutfitWithItems.toFile(): OutfitFile = OutfitFile(
@@ -91,6 +97,8 @@ internal fun GarmentFile.toEntity(picture: (String) -> String?, now: Long) = Gar
     liked = liked,
     createdAtMillis = millis(added) ?: now,
 )
+
+internal fun GarmentFile.details() = GarmentDetails(size, brand, bought, tags).cleaned()
 
 internal fun GarmentFile.aspectEntities(garmentId: Long): List<AspectRatingEntity> =
     aspectHalfStars(aspects, GarmentAspect::fromKeyOrNull).map { (aspect, halfStars) -> AspectRatingEntity(garmentId, aspect.key, halfStars) }

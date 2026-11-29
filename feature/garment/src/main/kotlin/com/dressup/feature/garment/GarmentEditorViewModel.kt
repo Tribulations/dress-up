@@ -9,10 +9,18 @@ import com.dressup.core.data.CategoryRepository
 import com.dressup.core.data.GarmentRepository
 import com.dressup.core.data.photo.PhotoStorage
 import com.dressup.core.model.Category
+import com.dressup.core.model.Garment
 import com.dressup.core.model.GarmentColour
+import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.GarmentDraft
+import com.dressup.core.model.GarmentField
 import com.dressup.core.model.MAX_DESCRIPTION_LENGTH
 import com.dressup.core.model.MAX_GARMENT_NAME_LENGTH
+import com.dressup.core.model.SuggestionContext
+import com.dressup.core.model.cleanValue
+import com.dressup.core.model.suggestCategories
+import com.dressup.core.model.suggestValues
+import com.dressup.core.model.valueCounts
 import com.dressup.core.ui.SavedDraft
 import com.dressup.core.ui.WhileUiSubscribed
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +43,7 @@ private data class EditorFields(
     val categoryIds: List<Long> = emptyList(),
     /** In the order picked: the first is the main colour. */
     val colours: List<GarmentColour> = emptyList(),
+    val details: GarmentDetails = GarmentDetails(),
     val photoFileName: String? = null,
     /** The photo the garment had when the editor opened; never deleted here, only replaced on save. */
     val originalPhoto: String? = null,
@@ -45,20 +54,22 @@ private data class EditorStatus(
     val saving: Boolean = false,
     val savedGarmentId: Long? = null,
     val message: EditorMessage? = null,
-    val categoryDialog: CategoryDialogState? = null,
 )
 
 enum class EditorMessage { PHOTO_FAILED, CAMERA_MISSING, SAVE_FAILED }
 
-data class CategoryDialogState(val error: CategoryNameError? = null)
-
-enum class CategoryNameError { BLANK, DUPLICATE }
+/** What can be picked in a field: every [values] some garment has (with how many), and the [suggested] ones. */
+data class FieldChoices(val values: Map<String, Int> = emptyMap(), val suggested: List<String> = emptyList())
 
 data class GarmentEditorUiState(
     val isNew: Boolean,
     val loaded: Boolean,
-    /** The categories to pick from: visible ones, plus the garment's own if it has been hidden since. */
+    /** All of them; hidden ones are only found by searching. */
     val categories: List<Category>,
+    val categoryCounts: Map<Long, Int>,
+    val suggestedCategories: List<Category>,
+    val details: GarmentDetails,
+    val fields: Map<GarmentField, FieldChoices>,
     val name: String,
     val description: String,
     /** In the order picked: the first is the main category. */
@@ -69,7 +80,6 @@ data class GarmentEditorUiState(
     val saving: Boolean,
     val savedGarmentId: Long?,
     val message: EditorMessage?,
-    val categoryDialog: CategoryDialogState?,
 ) {
     /** A category is the only required field (ARCHITECTURE.md §5). */
     val canSave: Boolean get() = loaded && selectedCategoryIds.isNotEmpty() && !importingPhoto && !saving
@@ -86,24 +96,31 @@ class GarmentEditorViewModel(
     private val status = MutableStateFlow(EditorStatus())
 
     val uiState: StateFlow<GarmentEditorUiState> =
-        combine(draft.flow, status, categories.categories, ::stateOf)
-            .stateIn(viewModelScope, WhileUiSubscribed, stateOf(EditorFields(loaded = false), EditorStatus(), emptyList()))
+        combine(draft.flow, status, categories.categories, garments.garments, ::stateOf)
+            .stateIn(viewModelScope, WhileUiSubscribed, stateOf(EditorFields(loaded = false), EditorStatus(), emptyList(), emptyList()))
 
-    private fun stateOf(f: EditorFields, s: EditorStatus, allCategories: List<Category>) = GarmentEditorUiState(
-        isNew = garmentId == null,
-        loaded = f.loaded,
-        categories = allCategories.filter { !it.hidden || it.id in f.categoryIds },
-        name = f.name,
-        description = f.description,
-        selectedCategoryIds = f.categoryIds,
-        colours = f.colours,
-        photo = f.photoFileName?.let(photos::file),
-        importingPhoto = s.importingPhoto,
-        saving = s.saving,
-        savedGarmentId = s.savedGarmentId,
-        message = s.message,
-        categoryDialog = s.categoryDialog,
-    )
+    private fun stateOf(f: EditorFields, s: EditorStatus, allCategories: List<Category>, allGarments: List<Garment>): GarmentEditorUiState {
+        val others = allGarments.filter { it.id != garmentId }.sortedByDescending { it.createdAtMillis }
+        val context = SuggestionContext(f.name, f.categoryIds, f.details, others)
+        return GarmentEditorUiState(
+            isNew = garmentId == null,
+            loaded = f.loaded,
+            categories = allCategories,
+            categoryCounts = allGarments.flatMap { it.categoryIds }.groupingBy { it }.eachCount(),
+            suggestedCategories = suggestCategories(context, allCategories),
+            details = f.details,
+            fields = GarmentField.entries.associateWith { FieldChoices(allGarments.valueCounts(it), suggestValues(context, it)) },
+            name = f.name,
+            description = f.description,
+            selectedCategoryIds = f.categoryIds,
+            colours = f.colours,
+            photo = f.photoFileName?.let(photos::file),
+            importingPhoto = s.importingPhoto,
+            saving = s.saving,
+            savedGarmentId = s.savedGarmentId,
+            message = s.message,
+        )
+    }
 
     init {
         if (!draft.value.loaded) loadExisting()
@@ -123,6 +140,7 @@ class GarmentEditorViewModel(
                     description = garment?.description.orEmpty(),
                     categoryIds = garment?.categoryIds.orEmpty(),
                     colours = garment?.colours.orEmpty(),
+                    details = garment?.details ?: GarmentDetails(),
                     photoFileName = garment?.photoFileName,
                     originalPhoto = garment?.photoFileName,
                 )
@@ -134,6 +152,12 @@ class GarmentEditorViewModel(
     fun toggleCategory(id: Long) = draft.update {
         it.copy(categoryIds = if (id in it.categoryIds) it.categoryIds - id else it.categoryIds + id)
     }
+
+    /** Makes a picked category the main one. */
+    fun makeMain(id: Long) = draft.update { it.copy(categoryIds = listOf(id) + (it.categoryIds - id)) }
+
+    /** Picks or unpicks a size, brand, place or tag; a new text is simply a new value. */
+    fun toggleValue(field: GarmentField, value: String) = draft.update { it.copy(details = it.details.toggle(field, value)) }
 
     fun setName(name: String) = draft.update { it.copy(name = name.take(MAX_GARMENT_NAME_LENGTH)) }
 
@@ -185,6 +209,7 @@ class GarmentEditorViewModel(
                         description = current.description,
                         categoryIds = current.categoryIds,
                         colours = current.colours,
+                        details = current.details,
                         photoFileName = current.photoFileName,
                     ),
                 )
@@ -198,23 +223,16 @@ class GarmentEditorViewModel(
 
     fun messageShown() = status.update { it.copy(message = null) }
 
-    fun openCategoryDialog() = status.update { it.copy(categoryDialog = CategoryDialogState()) }
-
-    fun closeCategoryDialog() = status.update { it.copy(categoryDialog = null) }
-
+    /** Adds a category of the user's own and picks it. One that already exists, perhaps hidden, is picked instead. */
     fun addCategory(name: String) {
         viewModelScope.launch {
-            when (val result = categories.add(name)) {
-                is CategoryNameResult.Saved -> {
-                    if (result.id !in draft.value.categoryIds) toggleCategory(result.id)
-                    closeCategoryDialog()
-                }
-                CategoryNameResult.Blank -> setDialogError(CategoryNameError.BLANK)
-                CategoryNameResult.Duplicate -> setDialogError(CategoryNameError.DUPLICATE)
+            val id = when (val result = categories.add(name)) {
+                is CategoryNameResult.Saved -> result.id
+                CategoryNameResult.Blank -> null
+                CategoryNameResult.Duplicate ->
+                    categories.categories.first().firstOrNull { it.name.equals(cleanValue(name), ignoreCase = true) }?.id
             }
+            if (id != null && id !in draft.value.categoryIds) toggleCategory(id)
         }
     }
-
-    private fun setDialogError(error: CategoryNameError) =
-        status.update { it.copy(categoryDialog = CategoryDialogState(error)) }
 }

@@ -18,6 +18,7 @@ data class Garment(
     val cutoutFileName: String?,
     val ratings: Ratings<GarmentAspect>,
     val createdAtMillis: Long,
+    val details: GarmentDetails = GarmentDetails(),
 ) {
     /** The cut-out when there is one, otherwise the photo. */
     val pictureFileName: String? get() = cutoutFileName ?: photoFileName
@@ -31,6 +32,7 @@ data class GarmentDraft(
     val categoryIds: List<Long>,
     val colours: List<GarmentColour>,
     val photoFileName: String?,
+    val details: GarmentDetails = GarmentDetails(),
 )
 
 /** The longest garment name we accept, so it fits as a title. */

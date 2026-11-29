@@ -34,6 +34,24 @@ internal data class GarmentEntity(
     val review: String? = null,
     val liked: Boolean,
     val createdAtMillis: Long,
+    val size: String? = null,
+    val brand: String? = null,
+    /** Where or how it was bought ("Second hand"). */
+    val bought: String? = null,
+)
+
+/** One of a garment's tags. [position] keeps the order they were picked in. */
+@Entity(
+    tableName = "garment_tags",
+    primaryKeys = ["garmentId", "tag"],
+    foreignKeys = [
+        ForeignKey(entity = GarmentEntity::class, parentColumns = ["id"], childColumns = ["garmentId"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+internal data class GarmentTagEntity(
+    val garmentId: Long,
+    val tag: String,
+    val position: Int,
 )
 
 /** A garment's categories. A garment has at least one; [position] 0 is its main category. */
@@ -159,6 +177,7 @@ internal data class GarmentWithDetails(
     @Embedded val garment: GarmentEntity,
     @Relation(parentColumn = "id", entityColumn = "garmentId") val categories: List<GarmentCategoryEntity>,
     @Relation(parentColumn = "id", entityColumn = "garmentId") val aspectRatings: List<AspectRatingEntity>,
+    @Relation(parentColumn = "id", entityColumn = "garmentId") val tags: List<GarmentTagEntity> = emptyList(),
 )
 
 internal data class OutfitWithItems(

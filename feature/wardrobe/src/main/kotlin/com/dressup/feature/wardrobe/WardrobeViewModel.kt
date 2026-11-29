@@ -9,7 +9,6 @@ import com.dressup.core.data.photo.PhotoStorage
 import com.dressup.core.model.Category
 import com.dressup.core.model.Garment
 import com.dressup.core.model.DiaryEntry
-import com.dressup.core.model.GarmentColour
 import com.dressup.core.model.garmentWears
 import com.dressup.core.ui.garmentTitle
 import com.dressup.core.ui.WhileUiSubscribed
@@ -25,17 +24,21 @@ data class WardrobeTile(val garment: Garment, val title: String, val picture: Fi
     val isCutout: Boolean get() = garment.cutoutFileName != null
 }
 
+/** Part of the grid. Only sorting by category gives several, each with the category's name as its [title]. */
+data class WardrobeSection(val title: String?, val tiles: List<WardrobeTile>)
+
 sealed interface WardrobeUiState {
     data object Loading : WardrobeUiState
 
     data class Loaded(
-        val tiles: List<WardrobeTile>,
+        val sections: List<WardrobeSection>,
         val totalCount: Int,
         val filter: WardrobeFilter,
-        /** Only categories and colours some garment has, so every chip gives a result. */
-        val categoriesInUse: List<Category>,
-        val coloursInUse: List<GarmentColour>,
-    ) : WardrobeUiState
+        /** Only kinds some garment has something in. */
+        val choices: Map<FilterKind, List<FilterChoice>>,
+    ) : WardrobeUiState {
+        val shownCount: Int get() = sections.sumOf { it.tiles.size }
+    }
 }
 
 class WardrobeViewModel(
@@ -53,22 +56,19 @@ class WardrobeViewModel(
 
     private fun buildState(garments: List<Garment>, categories: List<Category>, filter: WardrobeFilter, entries: List<DiaryEntry>): WardrobeUiState {
         val byId = categories.associateBy { it.id }
-        val usedCategoryIds = garments.flatMap { it.categoryIds }.toSet()
-        val usedColours = garments.flatMap { it.colours }.toSet()
-        return WardrobeUiState.Loaded(
-            tiles = applyFilter(garments, categories, filter, entries.garmentWears()).map { garment ->
-                WardrobeTile(garment, garmentTitle(garment, byId), garment.pictureFileName?.let(photos::file))
-            },
-            totalCount = garments.size,
-            filter = filter,
-            categoriesInUse = categories.filter { it.id in usedCategoryIds },
-            coloursInUse = GarmentColour.entries.filter { it in usedColours },
-        )
+        val existing = filter.onlyExisting(garments)
+        val tiles = applyFilter(garments, categories, existing, entries.garmentWears()).map { garment ->
+            WardrobeTile(garment, garmentTitle(garment, byId), garment.pictureFileName?.let(photos::file))
+        }
+        val sections = if (existing.sort == WardrobeSort.CATEGORY) {
+            tiles.groupBy { it.garment.categoryIds.firstOrNull() }.map { (id, group) -> WardrobeSection(byId[id]?.name.orEmpty(), group) }
+        } else {
+            listOf(WardrobeSection(null, tiles))
+        }
+        return WardrobeUiState.Loaded(sections, garments.size, existing, filterChoices(garments, categories, existing))
     }
 
-    fun toggleCategory(id: Long) = filter.update { it.copy(categoryIds = it.categoryIds.toggle(id)) }
-
-    fun toggleColour(colour: GarmentColour) = filter.update { it.copy(colours = it.colours.toggle(colour)) }
+    fun toggle(kind: FilterKind, key: String) = filter.update { it.select(kind, it.selected(kind).toggle(key)) }
 
     fun toggleLikedOnly() = filter.update { it.copy(likedOnly = !it.likedOnly) }
 

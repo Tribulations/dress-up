@@ -4,10 +4,12 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import com.dressup.core.data.CategoryNameResult
 import com.dressup.core.data.CategoryRepository
-import com.dressup.core.data.DeleteCategoryResult
 import com.dressup.core.data.photo.PhotoStorage
 import com.dressup.core.model.Category
+import com.dressup.core.model.CategoryChange
 import com.dressup.core.model.GarmentColour
+import com.dressup.core.model.GarmentDetails
+import com.dressup.core.model.GarmentField
 import com.dressup.core.model.GarmentDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -91,16 +93,11 @@ class GarmentEditorViewModelTest {
     }
 
     @Test
-    fun `hidden categories are not offered, unless the garment already uses one`() = runTest {
+    fun `hidden categories are not suggested`() = runTest {
         categories.items.value = listOf(PANTS.copy(hidden = true), SHIRT)
-        val newVm = editor()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { newVm.uiState.collect {} }
-        assertEquals(listOf(SHIRT), newVm.uiState.value.categories)
-
-        garments.items.value = listOf(garment(id = 7, photo = null))
-        val editVm = editor(id = 7)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { editVm.uiState.collect {} }
-        assertEquals(2, editVm.uiState.value.categories.size)
+        val vm = editor()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        assertEquals(listOf(SHIRT), vm.uiState.value.suggestedCategories)
     }
 
     @Test
@@ -127,11 +124,43 @@ class GarmentEditorViewModelTest {
     fun `a new category from the editor is selected`() = runTest {
         val vm = editor()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-        vm.openCategoryDialog()
         vm.addCategory("Rain gear")
 
         assertEquals(listOf(categories.items.value.first { it.name == "Rain gear" }.id), vm.uiState.value.selectedCategoryIds)
-        assertEquals(null, vm.uiState.value.categoryDialog)
+    }
+
+    @Test
+    fun `creating a category that exists, even hidden, picks it`() = runTest {
+        val vm = editor()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        categories.items.value += Category(9, "Rain gear", builtIn = false, hidden = true)
+        vm.addCategory(" rain  gear ")
+
+        assertEquals(listOf(9L), vm.uiState.value.selectedCategoryIds)
+    }
+
+    @Test
+    fun `another picked category can become the main one`() = runTest {
+        val vm = editor()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        vm.toggleCategory(PANTS.id)
+        vm.toggleCategory(SHIRT.id)
+        vm.makeMain(SHIRT.id)
+
+        assertEquals(listOf(SHIRT.id, PANTS.id), vm.uiState.value.selectedCategoryIds)
+    }
+
+    @Test
+    fun `details toggle, and a new size replaces the old one`() = runTest {
+        val vm = editor()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        vm.toggleValue(GarmentField.SIZE, "7")
+        vm.toggleValue(GarmentField.SIZE, "8")
+        vm.toggleValue(GarmentField.TAG, "Wool")
+        vm.toggleValue(GarmentField.BOUGHT, "Second hand")
+        vm.toggleValue(GarmentField.BOUGHT, "Second hand")
+
+        assertEquals(GarmentDetails(size = "8", tags = listOf("Wool")), vm.uiState.value.details)
     }
 
     private fun garment(id: Long, photo: String?) =
@@ -146,13 +175,14 @@ class GarmentEditorViewModelTest {
         val items = MutableStateFlow(listOf(PANTS, SHIRT))
         override val categories: Flow<List<Category>> = items
         override suspend fun add(name: String): CategoryNameResult {
+            if (items.value.any { it.name.equals(name.trim().replace("  ", " "), ignoreCase = true) }) return CategoryNameResult.Duplicate
             val id = items.first().maxOf { it.id } + 1
             items.value = items.value + Category(id, name, builtIn = false, hidden = false)
             return CategoryNameResult.Saved(id)
         }
         override suspend fun rename(id: Long, name: String) = CategoryNameResult.Saved(id)
         override suspend fun setHidden(id: Long, hidden: Boolean) = Unit
-        override suspend fun delete(id: Long) = DeleteCategoryResult.DELETED
+        override suspend fun change(ids: Set<Long>, change: CategoryChange) = Unit
     }
 
     private class FakePhotos : PhotoStorage {

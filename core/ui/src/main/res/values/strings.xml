@@ -19,6 +19,19 @@
         <item quantity="other">%1$d garments picked</item>
     </plurals>
 
+    <string name="core_ui_picker_search">Search</string>
+    <string name="core_ui_picker_clear">Clear search</string>
+    <string name="core_ui_picker_most_used">Most used</string>
+    <string name="core_ui_picker_all">All</string>
+    <string name="core_ui_picker_create">Create “%1$s”</string>
+    <string name="core_ui_picker_none">Nothing found.</string>
+    <string name="core_ui_picker_type">None yet. Type to create the first one.</string>
+
+    <string name="core_ui_field_size">Size</string>
+    <string name="core_ui_field_brand">Brand</string>
+    <string name="core_ui_field_bought">Bought</string>
+    <string name="core_ui_field_tag">Tags</string>
+
     <string name="core_ui_your_rating">Your rating</string>
     <string name="core_ui_aspects">Rate the details</string>
     <string name="core_ui_review">Your review</string>

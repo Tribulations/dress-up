@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
@@ -20,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +33,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,10 +58,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dressup.core.data.DressUpData
-import com.dressup.core.model.GarmentColour
-import com.dressup.core.ui.ColourSwatch
 import com.dressup.core.ui.DressUpColors
 import com.dressup.core.ui.GarmentPhoto
+import com.dressup.core.ui.PickerItem
+import com.dressup.core.ui.PickerSheet
 import com.dressup.core.ui.label
 import com.dressup.core.ui.EmptyMessage
 
@@ -83,8 +88,7 @@ fun WardrobeRoute(
                 is WardrobeAction.Open -> onOpenGarment(action.garmentId)
                 WardrobeAction.Add -> onAddGarment()
                 WardrobeAction.OpenSettings -> onOpenSettings()
-                is WardrobeAction.ToggleCategory -> viewModel.toggleCategory(action.categoryId)
-                is WardrobeAction.ToggleColour -> viewModel.toggleColour(action.colour)
+                is WardrobeAction.Toggle -> viewModel.toggle(action.kind, action.key)
                 WardrobeAction.ToggleLikedOnly -> viewModel.toggleLikedOnly()
                 is WardrobeAction.Sort -> viewModel.setSort(action.sort)
                 WardrobeAction.ClearFilters -> viewModel.clearFilters()
@@ -97,8 +101,7 @@ sealed interface WardrobeAction {
     data class Open(val garmentId: Long) : WardrobeAction
     data object Add : WardrobeAction
     data object OpenSettings : WardrobeAction
-    data class ToggleCategory(val categoryId: Long) : WardrobeAction
-    data class ToggleColour(val colour: GarmentColour) : WardrobeAction
+    data class Toggle(val kind: FilterKind, val key: String) : WardrobeAction
     data object ToggleLikedOnly : WardrobeAction
     data class Sort(val sort: WardrobeSort) : WardrobeAction
     data object ClearFilters : WardrobeAction
@@ -163,21 +166,23 @@ private fun LoadedWardrobe(state: WardrobeUiState.Loaded, onAction: (WardrobeAct
     }
     Column(Modifier.fillMaxSize()) {
         FilterRow(state, onAction)
-        if (state.tiles.isEmpty()) {
+        if (state.shownCount == 0) {
             EmptyMessage(stringResource(R.string.wardrobe_no_match)) {
                 TextButton(onClick = { onAction(WardrobeAction.ClearFilters) }) {
                     Text(stringResource(R.string.wardrobe_clear_filters))
                 }
             }
         } else {
-            GarmentGrid(state.tiles, state.filter) { onAction(WardrobeAction.Open(it)) }
+            GarmentGrid(state.sections, state.filter) { onAction(WardrobeAction.Open(it)) }
         }
     }
 }
 
+/** One chip per kind of filter, however many categories there are; each opens a sheet to search and pick in. */
 @Composable
 private fun FilterRow(state: WardrobeUiState.Loaded, onAction: (WardrobeAction) -> Unit) {
     val filter = state.filter
+    var open by rememberSaveable { mutableStateOf<FilterKind?>(null) }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -191,26 +196,67 @@ private fun FilterRow(state: WardrobeUiState.Loaded, onAction: (WardrobeAction) 
                 leadingIcon = { Icon(Icons.Filled.Favorite, contentDescription = null, tint = DressUpColors.Rose) },
             )
         }
-        items(state.categoriesInUse, key = { "category-${it.id}" }) { category ->
+        items(state.choices.keys.toList(), key = { it.name }) { kind ->
+            val picked = filter.selected(kind).size
             FilterChip(
-                selected = category.id in filter.categoryIds,
-                onClick = { onAction(WardrobeAction.ToggleCategory(category.id)) },
-                label = { Text(category.name) },
+                selected = picked > 0,
+                onClick = { open = kind },
+                label = { Text(if (picked == 0) kind.label() else stringResource(R.string.wardrobe_filter_picked, kind.label(), picked)) },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
             )
         }
-        items(state.coloursInUse, key = { "colour-${it.key}" }) { colour ->
-            FilterChip(
-                selected = colour in filter.colours,
-                onClick = { onAction(WardrobeAction.ToggleColour(colour)) },
-                label = { Text(colour.label()) },
-                leadingIcon = { ColourSwatch(colour) },
+    }
+    ActiveFilters(state, onAction)
+    open?.let { kind ->
+        PickerSheet(
+            title = kind.label(),
+            items = state.choices[kind].orEmpty().map { PickerItem(it.key, it.text(), it.count, it.colour) },
+            selected = filter.selected(kind),
+            onToggle = { onAction(WardrobeAction.Toggle(kind, it)) },
+            onDismiss = { open = null },
+            doneLabel = pluralStringResource(R.plurals.wardrobe_show, state.shownCount, state.shownCount),
+        )
+    }
+}
+
+/** What is picked right now, one tap from being taken away. */
+@Composable
+private fun ActiveFilters(state: WardrobeUiState.Loaded, onAction: (WardrobeAction) -> Unit) {
+    val active = state.choices.flatMap { (kind, choices) ->
+        choices.filter { it.key in state.filter.selected(kind) }.map { kind to it }
+    }
+    if (active.isEmpty()) return
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        items(active, key = { (kind, choice) -> "${kind.name}-${choice.key}" }) { (kind, choice) ->
+            InputChip(
+                selected = true,
+                onClick = { onAction(WardrobeAction.Toggle(kind, choice.key)) },
+                label = { Text(choice.text()) },
+                trailingIcon = {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.wardrobe_remove_filter), modifier = Modifier.size(16.dp))
+                },
             )
+        }
+        item {
+            TextButton(onClick = { onAction(WardrobeAction.ClearFilters) }) { Text(stringResource(R.string.wardrobe_clear_filters)) }
         }
     }
 }
 
 @Composable
-private fun GarmentGrid(tiles: List<WardrobeTile>, filter: WardrobeFilter, onOpen: (Long) -> Unit) {
+private fun FilterChoice.text(): String = colour?.label() ?: label
+
+@Composable
+private fun FilterKind.label(): String = field?.label() ?: stringResource(
+    if (this == FilterKind.CATEGORY) R.string.wardrobe_filter_category else R.string.wardrobe_filter_colour,
+)
+
+@Composable
+private fun GarmentGrid(sections: List<WardrobeSection>, filter: WardrobeFilter, onOpen: (Long) -> Unit) {
     val gridState = rememberLazyGridState()
     // A new sort or filter starts at the top; otherwise the grid would keep the old first garment in view. Only on a
     // change: coming back from a garment's page keeps the place in the grid.
@@ -229,7 +275,19 @@ private fun GarmentGrid(tiles: List<WardrobeTile>, filter: WardrobeFilter, onOpe
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(tiles, key = { it.garment.id }) { tile -> GarmentTile(tile, onClick = { onOpen(tile.garment.id) }) }
+        sections.forEach { section ->
+            section.title?.let { title ->
+                item(key = "section-${section.tiles.first().garment.categoryIds.firstOrNull()}", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        stringResource(R.string.wardrobe_section, title, section.tiles.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+            items(section.tiles, key = { it.garment.id }) { tile -> GarmentTile(tile, onClick = { onOpen(tile.garment.id) }) }
+        }
     }
 }
 

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.util.Log
 import androidx.room.withTransaction
 import com.dressup.core.data.db.DressUpDatabase
-import com.dressup.core.data.db.GarmentCategoryEntity
 import com.dressup.core.data.db.GarmentEntity
 import com.dressup.core.data.photo.BackgroundRemoval
 import com.dressup.core.data.photo.BackgroundRemover
@@ -80,7 +79,8 @@ internal class RoomGarmentRepository(
                         createdAtMillis = clock(),
                     ),
                 )
-                dao.insertCategories(links(id, draft.categoryIds))
+                dao.setCategories(id, draft.categoryIds)
+                dao.setDetails(id, draft.details)
                 id
             }
         }
@@ -88,8 +88,8 @@ internal class RoomGarmentRepository(
         val photoChanged = previous != null && previous.photoFileName != draft.photoFileName
         database.withTransaction {
             dao.updateDetails(existingId, name, description, GarmentColour.keysOf(draft.colours), draft.photoFileName)
-            dao.deleteCategories(existingId)
-            dao.insertCategories(links(existingId, draft.categoryIds))
+            dao.setCategories(existingId, draft.categoryIds)
+            dao.setDetails(existingId, draft.details)
             if (photoChanged) dao.setCutout(existingId, null)
         }
         // Only after the row points at the new photo, so a crash in between never loses the garment's picture.
@@ -99,9 +99,6 @@ internal class RoomGarmentRepository(
         }
         return existingId
     }
-
-    private fun links(garmentId: Long, categoryIds: List<Long>) =
-        categoryIds.distinct().mapIndexed { position, categoryId -> GarmentCategoryEntity(garmentId, categoryId, position) }
 
     override suspend fun rate(id: Long, change: RatingChange<GarmentAspect>) = ratings.rate(id, change)
 

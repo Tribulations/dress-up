@@ -101,5 +101,6 @@ class TestWardrobeTest {
         assertEquals(garments.map { it.halfStars }.sortedBy { it }, file.garments.map { halfStars(it.rating) }.sortedBy { it })
         assertTrue(file.outfits.any { o -> o.items.any { it.locked } })
         assertTrue(file.garments.any { it.colours.size > 1 })
+        assertTrue(file.garments.any { it.size != null && it.brand != null && it.bought != null && it.tags.size > 1 })
     }
 }

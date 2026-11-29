@@ -12,6 +12,7 @@ import com.dressup.core.model.DiaryEntry
 import com.dressup.core.model.Garment
 import com.dressup.core.model.GarmentAspect
 import com.dressup.core.model.GarmentColour
+import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.Outfit
 import com.dressup.core.model.OutfitAspect
 import com.dressup.core.model.OutfitBackground
@@ -30,6 +31,7 @@ internal fun GarmentWithDetails.toModel() = Garment(
     cutoutFileName = garment.cutoutFileName,
     ratings = ratings(garment.ratingHalfStars, aspectRatings.map { it.aspectKey to it.halfStars }, GarmentAspect::fromKeyOrNull, garment.review, garment.liked),
     createdAtMillis = garment.createdAtMillis,
+    details = details(),
 )
 
 internal fun OutfitWithItems.toModel() = Outfit(
@@ -40,6 +42,9 @@ internal fun OutfitWithItems.toModel() = Outfit(
     background = outfit.background(),
     createdAtMillis = outfit.createdAtMillis,
 )
+
+internal fun GarmentWithDetails.details() =
+    GarmentDetails(garment.size, garment.brand, garment.bought, tags.sortedBy { it.position }.map { it.tag })
 
 /** [aspectRows] are (aspect key, half stars); unknown keys and invalid ratings are dropped. */
 private fun <A : Aspect> ratings(

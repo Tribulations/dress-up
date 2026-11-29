@@ -49,6 +49,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dressup.core.data.DressUpData
 import com.dressup.core.model.GarmentAspect
+import com.dressup.core.model.GarmentDetails
+import com.dressup.core.model.GarmentField
 import com.dressup.core.model.RatingChange
 import com.dressup.core.ui.ColourSwatch
 import com.dressup.core.ui.GarmentPhoto
@@ -172,6 +174,7 @@ private fun GarmentDetails(state: GarmentDetailUiState.Loaded, onAction: (Detail
             CutoutButton(state, onAction)
             Heading(state)
             state.garment.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            Details(state.garment.details)
             Text(
                 stringResource(R.string.garment_added_on, formatDate(state.garment.createdAtMillis)),
                 style = MaterialTheme.typography.bodyMedium,
@@ -225,6 +228,26 @@ private fun Heading(state: GarmentDetailUiState.Loaded) {
                         Text(colour.label(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** "Size  M", one line per field that is filled in. */
+@Composable
+private fun Details(details: GarmentDetails) {
+    val filled = GarmentField.entries.filter { details.values(it).isNotEmpty() }
+    if (filled.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        filled.forEach { field ->
+            Row {
+                Text(
+                    field.label(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(80.dp),
+                )
+                Text(details.values(field).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.dressup.core.data.RatingColumns
+import com.dressup.core.model.GarmentDetails
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -29,6 +30,29 @@ internal interface GarmentDao : RatingColumns {
             "photoFileName = :photoFileName WHERE id = :id",
     )
     suspend fun updateDetails(id: Long, name: String?, description: String?, colourKeys: String?, photoFileName: String?)
+
+    @Query("UPDATE garments SET size = :size, brand = :brand, bought = :bought WHERE id = :id")
+    suspend fun setSizeBrandBought(id: Long, size: String?, brand: String?, bought: String?)
+
+    @Query("DELETE FROM garment_tags WHERE garmentId = :garmentId")
+    suspend fun deleteTags(garmentId: Long)
+
+    @Insert
+    suspend fun insertTags(tags: List<GarmentTagEntity>)
+
+    /** Replaces the garment's size, brand, bought and tags. Call in a transaction. */
+    suspend fun setDetails(id: Long, details: GarmentDetails) {
+        val clean = details.cleaned()
+        setSizeBrandBought(id, clean.size, clean.brand, clean.bought)
+        deleteTags(id)
+        insertTags(clean.tags.mapIndexed { position, tag -> GarmentTagEntity(id, tag, position) })
+    }
+
+    /** Replaces the garment's categories, the main one first. Call in a transaction. */
+    suspend fun setCategories(id: Long, categoryIds: List<Long>) {
+        deleteCategories(id)
+        insertCategories(categoryIds.distinct().mapIndexed { position, categoryId -> GarmentCategoryEntity(id, categoryId, position) })
+    }
 
     @Query("UPDATE garments SET cutoutFileName = :fileName WHERE id = :id")
     suspend fun setCutout(id: Long, fileName: String?)

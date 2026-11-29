@@ -5,7 +5,6 @@ import com.dressup.core.data.DressUpData
 import com.dressup.core.data.cleanName
 import com.dressup.core.data.db.CategoryEntity
 import com.dressup.core.data.db.DiaryEntryGarmentEntity
-import com.dressup.core.data.db.GarmentCategoryEntity
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.zip.ZipInputStream
@@ -76,7 +75,8 @@ internal object ProfileImporter {
                 val id = garmentDao.insert(g.toEntity(picture, now))
                 if (g.id !in garmentIds) garmentIds[g.id] = id
                 val categories = g.categories.mapNotNull(categoryIds::get).distinct().ifEmpty { listOf(fallbackCategory) }
-                garmentDao.insertCategories(categories.mapIndexed { position, c -> GarmentCategoryEntity(id, c, position) })
+                garmentDao.setCategories(id, categories)
+                garmentDao.setDetails(id, g.details())
                 g.aspectEntities(id).forEach { garmentDao.upsertAspectRating(it) }
             }
 

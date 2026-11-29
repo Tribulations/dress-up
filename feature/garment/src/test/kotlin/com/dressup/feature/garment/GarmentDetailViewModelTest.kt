@@ -4,9 +4,9 @@ import android.net.Uri
 import com.dressup.core.data.CategoryNameResult
 import com.dressup.core.data.CategoryRepository
 import com.dressup.core.data.CutoutResult
-import com.dressup.core.data.DeleteCategoryResult
 import com.dressup.core.data.photo.PhotoStorage
 import com.dressup.core.model.Category
+import com.dressup.core.model.CategoryChange
 import com.dressup.core.model.GarmentAspect
 import com.dressup.core.model.Rating
 import com.dressup.core.model.RatingChange
@@ -41,7 +41,7 @@ class GarmentDetailViewModelTest {
         override suspend fun add(name: String) = CategoryNameResult.Blank
         override suspend fun rename(id: Long, name: String) = CategoryNameResult.Blank
         override suspend fun setHidden(id: Long, hidden: Boolean) = Unit
-        override suspend fun delete(id: Long) = DeleteCategoryResult.DELETED
+        override suspend fun change(ids: Set<Long>, change: CategoryChange) = Unit
     }
     private val photos = object : PhotoStorage {
         override fun newCaptureUri(): Uri = error("not used")

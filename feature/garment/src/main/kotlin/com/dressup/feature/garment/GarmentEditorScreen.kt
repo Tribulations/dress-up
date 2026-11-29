@@ -14,16 +14,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -59,10 +55,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dressup.core.data.DressUpData
 import com.dressup.core.model.GarmentColour
+import com.dressup.core.model.GarmentField
+import com.dressup.core.model.MAX_DESCRIPTION_LENGTH
+import com.dressup.core.model.MAX_GARMENT_NAME_LENGTH
 import com.dressup.core.ui.ColourSwatch
 import com.dressup.core.ui.GarmentPhoto
-import com.dressup.core.ui.NameDialog
 import com.dressup.core.ui.label
+import com.dressup.core.ui.rememberTypedText
 import com.dressup.core.ui.SnackbarMessage
 
 /** Adds a garment when [garmentId] is null, otherwise edits it. [onDone] gets the saved garment's id. */
@@ -114,9 +113,9 @@ fun GarmentEditorRoute(data: DressUpData, garmentId: Long?, onCancel: () -> Unit
                 is EditorAction.SetDescription -> viewModel.setDescription(action.description)
                 is EditorAction.ToggleColour -> viewModel.toggleColour(action.colour)
                 EditorAction.ClearColours -> viewModel.clearColours()
-                EditorAction.NewCategory -> viewModel.openCategoryDialog()
                 is EditorAction.AddCategory -> viewModel.addCategory(action.name)
-                EditorAction.CloseCategoryDialog -> viewModel.closeCategoryDialog()
+                is EditorAction.MakeMain -> viewModel.makeMain(action.id)
+                is EditorAction.ToggleValue -> viewModel.toggleValue(action.field, action.value)
                 EditorAction.MessageShown -> viewModel.messageShown()
             }
         },
@@ -134,9 +133,9 @@ sealed interface EditorAction {
     data class SetDescription(val description: String) : EditorAction
     data class ToggleColour(val colour: GarmentColour) : EditorAction
     data object ClearColours : EditorAction
-    data object NewCategory : EditorAction
     data class AddCategory(val name: String) : EditorAction
-    data object CloseCategoryDialog : EditorAction
+    data class MakeMain(val id: Long) : EditorAction
+    data class ToggleValue(val field: GarmentField, val value: String) : EditorAction
     data object MessageShown : EditorAction
 }
 
@@ -176,17 +175,8 @@ fun GarmentEditorScreen(state: GarmentEditorUiState, onAction: (EditorAction) ->
             NameSection(state, onAction)
             CategorySection(state, onAction)
             ColourSection(state, onAction)
+            DetailsSection(state, onAction)
         }
-    }
-
-    state.categoryDialog?.let { dialog ->
-        NameDialog(
-            title = stringResource(R.string.garment_new_category),
-            initialName = "",
-            error = dialog.error?.let { stringResource(it.textRes) },
-            onConfirm = { onAction(EditorAction.AddCategory(it)) },
-            onDismiss = { onAction(EditorAction.CloseCategoryDialog) },
-        )
     }
 }
 
@@ -218,10 +208,13 @@ private fun PhotoSection(state: GarmentEditorUiState, onAction: (EditorAction) -
 
 @Composable
 private fun NameSection(state: GarmentEditorUiState, onAction: (EditorAction) -> Unit) {
+    // Only shown once the garment is loaded, so these start with its own texts.
+    var name by rememberTypedText(state.name)
+    var description by rememberTypedText(state.description)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
-            value = state.name,
-            onValueChange = { onAction(EditorAction.SetName(it)) },
+            value = name,
+            onValueChange = { name = it.take(MAX_GARMENT_NAME_LENGTH); onAction(EditorAction.SetName(name)) },
             label = { Text(stringResource(R.string.garment_name_optional)) },
             placeholder = { Text(stringResource(R.string.garment_name_hint)) },
             singleLine = true,
@@ -229,47 +222,14 @@ private fun NameSection(state: GarmentEditorUiState, onAction: (EditorAction) ->
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
-            value = state.description,
-            onValueChange = { onAction(EditorAction.SetDescription(it)) },
+            value = description,
+            onValueChange = { description = it.take(MAX_DESCRIPTION_LENGTH); onAction(EditorAction.SetDescription(description)) },
             label = { Text(stringResource(R.string.garment_description_optional)) },
             placeholder = { Text(stringResource(R.string.garment_description_hint)) },
             minLines = 2,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
-    }
-}
-
-@Composable
-private fun CategorySection(state: GarmentEditorUiState, onAction: (EditorAction) -> Unit) {
-    val mainId = state.selectedCategoryIds.firstOrNull()
-    Section(stringResource(R.string.garment_categories_required)) {
-        Text(
-            stringResource(R.string.garment_categories_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.categories.forEach { category ->
-                val selected = category.id in state.selectedCategoryIds
-                val isMain = category.id == mainId && state.selectedCategoryIds.size > 1
-                FilterChip(
-                    selected = selected,
-                    onClick = { onAction(EditorAction.ToggleCategory(category.id)) },
-                    label = { Text(if (isMain) stringResource(R.string.garment_category_main, category.name) else category.name) },
-                    leadingIcon = if (isMain) {
-                        { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else {
-                        null
-                    },
-                )
-            }
-            AssistChip(
-                onClick = { onAction(EditorAction.NewCategory) },
-                label = { Text(stringResource(R.string.garment_new_category)) },
-                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            )
-        }
     }
 }
 
@@ -295,7 +255,7 @@ private fun ColourSection(state: GarmentEditorUiState, onAction: (EditorAction) 
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         content()
@@ -307,10 +267,4 @@ private val EditorMessage.textRes: Int
         EditorMessage.PHOTO_FAILED -> R.string.garment_photo_failed
         EditorMessage.CAMERA_MISSING -> R.string.garment_camera_missing
         EditorMessage.SAVE_FAILED -> R.string.garment_save_failed
-    }
-
-private val CategoryNameError.textRes: Int
-    get() = when (this) {
-        CategoryNameError.BLANK -> R.string.garment_category_blank
-        CategoryNameError.DUPLICATE -> R.string.garment_category_duplicate
     }

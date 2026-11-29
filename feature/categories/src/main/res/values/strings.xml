@@ -3,15 +3,80 @@
     <string name="categories_title">Categories</string>
     <string name="categories_back">Back</string>
     <string name="categories_add">New category</string>
-    <string name="categories_rename">Rename</string>
-    <string name="categories_delete">Delete</string>
     <string name="categories_cancel">Cancel</string>
-    <string name="categories_delete_title">Delete “%1$s”?</string>
-    <string name="categories_own">Your categories</string>
-    <string name="categories_own_empty">None yet. Tap + to add one.</string>
-    <string name="categories_built_in">Built-in (switch off to hide when adding garments)</string>
-    <string name="categories_hidden">Hidden when adding garments</string>
-    <string name="categories_in_use">Garments still use this category. Move them to another category first.</string>
+    <string name="categories_select">Select</string>
+    <string name="categories_options">Options for %1$s</string>
+    <string name="categories_none_found">Nothing found.</string>
+    <string name="categories_built_in">Built-in</string>
+    <string name="categories_hidden">Hidden</string>
+    <string name="categories_unused">Not used</string>
+    <plurals name="categories_garments">
+        <item quantity="one">%1$d garment</item>
+        <item quantity="other">%1$d garments</item>
+    </plurals>
+    <plurals name="categories_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+
+    <string name="categories_rename">Rename</string>
+    <string name="categories_hide">Hide</string>
+    <string name="categories_hide_hint">Not offered when adding garments, unless you search for it</string>
+    <string name="categories_show">Show</string>
+    <string name="categories_show_hint">Offer it again when adding garments</string>
+    <string name="categories_merge">Merge into…</string>
+    <string name="categories_merge_hint">Its garments get another category instead</string>
+    <string name="categories_turn_into">Turn into…</string>
+    <string name="categories_turn_into_hint">Make it a size, brand, place or tag</string>
+    <string name="categories_remove">Remove</string>
+    <string name="categories_remove_built_in_hint">Built-in ones are hidden, so you can get them back</string>
+
+    <string name="categories_remove_title">Remove “%1$s”?</string>
+    <string name="categories_remove_unused">No garment uses it. Built-in categories are only hidden.</string>
+    <plurals name="categories_remove_used">
+        <item quantity="one">%1$d garment uses it. The garment itself stays.</item>
+        <item quantity="other">%1$d garments use it. The garments themselves stay.</item>
+    </plurals>
+    <plurals name="categories_remove_need">
+        <item quantity="one">%1$d has no other category, so you pick a new one for it.</item>
+        <item quantity="other">%1$d have no other category, so you pick a new one for them.</item>
+    </plurals>
+    <string name="categories_move_to">Move them to…</string>
+    <string name="categories_just_remove">Just remove it</string>
+    <string name="categories_move_title">Move the garments to</string>
+    <plurals name="categories_replacement_title">
+        <item quantity="one">Category for %1$d garment without another</item>
+        <item quantity="other">Category for %1$d garments without another</item>
+    </plurals>
+    <string name="categories_move_confirm_title">Merge “%1$s” into “%2$s”?</string>
+    <plurals name="categories_move_confirm">
+        <item quantity="one">%1$d garment gets “%2$s” instead. This can\'t be undone.</item>
+        <item quantity="other">%1$d garments get “%2$s” instead. This can\'t be undone.</item>
+    </plurals>
+    <string name="categories_move">Merge</string>
+    <plurals name="categories_remove_confirm">
+        <item quantity="one">It is taken away from %1$d garment. If that has no other category, it gets “%2$s”. This can\'t be undone.</item>
+        <item quantity="other">It is taken away from %1$d garments. Those with no other category get “%2$s”. This can\'t be undone.</item>
+    </plurals>
+
+    <string name="categories_turn_title">Turn “%1$s” into…</string>
+    <string name="categories_turn">Turn</string>
+    <plurals name="categories_turn_changed">
+        <item quantity="one">%1$d garment changes. This can\'t be undone.</item>
+        <item quantity="other">%1$d garments change. This can\'t be undone.</item>
+    </plurals>
+    <plurals name="categories_turn_need">
+        <item quantity="one">%1$d has no other category and stays as it is, unless you pick one for it.</item>
+        <item quantity="other">%1$d have no other category and stay as they are, unless you pick one for them.</item>
+    </plurals>
+    <string name="categories_turn_pick">Pick a category</string>
+    <string name="categories_turn_replacement">Garments with no other category get “%1$s”.</string>
+    <plurals name="categories_turn_conflicts">
+        <item quantity="one">%1$d stays as it is: it already has another %2$s, or would get several.</item>
+        <item quantity="other">%1$d stay as they are: they already have another %2$s, or would get several.</item>
+    </plurals>
+    <string name="categories_turn_overwrite">Replace what they already have</string>
+
     <string name="categories_name_blank">Enter a name.</string>
     <string name="categories_name_duplicate">That category already exists.</string>
 </resources>

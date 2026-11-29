@@ -15,21 +15,24 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         GarmentEntity::class,
         GarmentCategoryEntity::class,
         AspectRatingEntity::class,
+        GarmentTagEntity::class,
         OutfitEntity::class,
         OutfitItemEntity::class,
         OutfitAspectRatingEntity::class,
         DiaryEntryEntity::class,
         DiaryEntryGarmentEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     // v0.1.2 → v0.2.0 (outfit ratings, the diary) and v0.2.0 → v0.2.1 (outfit backgrounds, rotation) only add tables
     // and columns, which Room can migrate by itself. v0.2.1 → v0.2.2 renames colourKey to colourKeys (a garment can
     // have several colours now, and the one it had is a valid list of one) and adds the lock of outfit items.
+    // v0.2.2 → v0.2.3 only adds the garments' size, brand, bought and tags.
     autoMigrations = [
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5, spec = SeveralColours::class),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 internal abstract class DressUpDatabase : RoomDatabase() {

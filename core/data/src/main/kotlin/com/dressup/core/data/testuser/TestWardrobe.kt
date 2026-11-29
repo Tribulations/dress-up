@@ -28,6 +28,7 @@ import java.time.LocalDate
 import java.time.MonthDay
 import java.time.ZoneId
 import com.dressup.core.model.GarmentColour
+import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.GarmentColour.BEIGE
 import com.dressup.core.model.GarmentColour.BLACK
 import com.dressup.core.model.GarmentColour.BLUE
@@ -81,6 +82,7 @@ internal data class TestGarment(
     val key: String? = null,
     /** Colours after the main [colour], e.g. the navy of a white tee with navy stripes. */
     val moreColours: List<GarmentColour> = emptyList(),
+    val details: GarmentDetails = GarmentDetails(),
 ) {
     val colours: List<GarmentColour> get() = listOfNotNull(colour) + moreColours
 
@@ -99,9 +101,10 @@ internal data class TestGarment(
         key: String? = null,
         also: List<String> = emptyList(),
         moreColours: List<GarmentColour> = emptyList(),
+        details: GarmentDetails = GarmentDetails(),
     ) : this(
         listOf(category) + also, colour, picture, halfStars, liked, daysAgo, name, description, review, aspects, cutout, key,
-        moreColours,
+        moreColours, details,
     )
 }
 
@@ -173,8 +176,9 @@ internal object TestWardrobe {
             name = "The perfect white tee", description = "Heavy cotton, boxy fit. Bought two.",
             review = "Goes with everything and keeps its shape after a hundred washes. The one I reach for first.",
             aspects = mapOf(FIT to 9, COMFORT to 10, QUALITY to 8, EASY_CARE to 7), key = "white-tee",
+            details = GarmentDetails("M", "Plain & Co", "Online", listOf("Summer", "Basics")),
         ),
-        TestGarment("tshirt", BLACK, Picture(TEE, colour(BLACK), backdrop = SAND), 8, daysAgo = 40, key = "black-tee"),
+        TestGarment("tshirt", BLACK, Picture(TEE, colour(BLACK), backdrop = SAND), 8, daysAgo = 40, key = "black-tee", details = GarmentDetails("M", "Plain & Co", tags = listOf("Basics"))),
         TestGarment("tshirt", GREEN, Picture(TEE, colour(GREEN), backdrop = SAND), 6, daysAgo = 75, cutout = false),
         TestGarment(
             "tshirt", WHITE, Picture(TEE, colour(WHITE), STRIPES, accent = colour(NAVY), backdrop = BLUSH), 7, daysAgo = 120,
@@ -196,6 +200,7 @@ internal object TestWardrobe {
             name = "Coola favvis tröjan", description = "Chunky lambswool knit from the flea market.",
             review = "My favourite. Warm without being bulky, and everyone asks where it's from. Itches a little at the neck.",
             aspects = mapOf(FIT to 9, COMFORT to 7, QUALITY to 10, STYLE to 10, EASY_CARE to 3), key = "favourite-sweater",
+            details = GarmentDetails("L", bought = "Second hand", tags = listOf("Winter", "Wool")),
         ),
         TestGarment("sweater", GREY, Picture(SWEATER, colour(GREY), RIB, backdrop = BLUSH), 6, daysAgo = 300),
         TestGarment(
@@ -206,13 +211,13 @@ internal object TestWardrobe {
         TestGarment("hoodie", PURPLE, Picture(HOODIE, colour(PURPLE), backdrop = SAND), null, daysAgo = 5),
         TestGarment(
             "jacket", BLUE, Picture(JACKET, DENIM_BLUE, DENIM, accent = MUSTARD_STITCH, backdrop = SAND), 9, liked = true,
-            daysAgo = 150, name = "Denim jacket", description = "Vintage, faded just right.", key = "denim-jacket",
+            daysAgo = 150, name = "Denim jacket", description = "Vintage, faded just right.", key = "denim-jacket", details = GarmentDetails("M", "North Loom", "Second hand"),
             aspects = mapOf(FIT to 8, STYLE to 9, QUALITY to 9),
         ),
         TestGarment("jacket", BLACK, Picture(JACKET, colour(BLACK), backdrop = STONE), 8, daysAgo = 330, cutout = false),
         TestGarment(
             "coat", BROWN, Picture(COAT, CAMEL, backdrop = SLATE), 10, liked = true, daysAgo = 360,
-            name = "Camel coat", review = "Worth every krona. Ten winters and counting.", key = "camel-coat",
+            name = "Camel coat", review = "Worth every krona. Ten winters and counting.", key = "camel-coat", details = GarmentDetails("M", "North Loom", "Shop", listOf("Winter", "Wool")),
             aspects = mapOf(QUALITY to 10, STYLE to 9, COMFORT to 8),
         ),
         TestGarment("coat", NAVY, Picture(COAT, colour(NAVY), backdrop = SAND), 7, daysAgo = 250, cutout = false),
@@ -221,6 +226,7 @@ internal object TestWardrobe {
         TestGarment(
             "jeans", BLUE, Picture(PANTS, DENIM_BLUE, DENIM, accent = MUSTARD_STITCH, backdrop = SAND), 9, liked = true,
             daysAgo = 20, name = "Everyday jeans", aspects = mapOf(FIT to 10, COMFORT to 8, EASY_CARE to 9), key = "jeans",
+            details = GarmentDetails("W32 L34", "North Loom", "Second hand"),
         ),
         TestGarment("jeans", BLACK, Picture(PANTS, 0xFF2E2E33.toInt(), DENIM, accent = colour(GREY), backdrop = SAGE), 6, daysAgo = 220, cutout = false),
         TestGarment(
@@ -236,12 +242,12 @@ internal object TestWardrobe {
         TestGarment("dress", PINK, Picture(DRESS, colour(PINK), backdrop = SLATE), null, daysAgo = 8, cutout = false),
         TestGarment(
             "shoes", WHITE, Picture(SNEAKERS, colour(WHITE), accent = colour(WHITE), backdrop = SAGE), 10, liked = true,
-            daysAgo = 15, name = "White sneakers", also = listOf(SPORTSWEAR), key = "white-sneakers",
+            daysAgo = 15, name = "White sneakers", also = listOf(SPORTSWEAR), key = "white-sneakers", details = GarmentDetails("42", "Plain & Co", "Online", listOf("Summer")),
             aspects = mapOf(COMFORT to 10, STYLE to 8, EASY_CARE to 5),
         ),
         TestGarment(
             "shoes", BROWN, Picture(BOOTS, colour(BROWN), accent = 0xFF3A2A1E.toInt(), backdrop = SAND), 8, daysAgo = 280,
-            name = "Chelsea boots", key = "boots",
+            name = "Chelsea boots", key = "boots", details = GarmentDetails("43", bought = "Shop", tags = listOf("Winter")),
         ),
         TestGarment("shoes", RED, Picture(SNEAKERS, colour(RED), accent = colour(WHITE), backdrop = STONE), null, daysAgo = 1, cutout = false),
         TestGarment(
@@ -364,6 +370,10 @@ internal object TestWardrobe {
                 review = garment.review,
                 liked = garment.liked,
                 added = isoTime(now - garment.daysAgo * DAY_MILLIS),
+                size = garment.details.size,
+                brand = garment.details.brand,
+                bought = garment.details.bought,
+                tags = garment.details.tags,
             )
         }
 

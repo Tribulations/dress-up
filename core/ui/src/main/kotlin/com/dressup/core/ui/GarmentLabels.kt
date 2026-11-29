@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import com.dressup.core.model.Category
 import com.dressup.core.model.Garment
 import com.dressup.core.model.GarmentAspect
+import com.dressup.core.model.GarmentField
 import com.dressup.core.model.OutfitAspect
 
 /**
@@ -39,5 +40,15 @@ fun OutfitAspect.label(): String = stringResource(
         OutfitAspect.STYLE -> R.string.core_ui_outfit_aspect_style
         OutfitAspect.FIT -> R.string.core_ui_outfit_aspect_fit
         OutfitAspect.OCCASION -> R.string.core_ui_outfit_aspect_occasion
+    },
+)
+
+@Composable
+fun GarmentField.label(): String = stringResource(
+    when (this) {
+        GarmentField.SIZE -> R.string.core_ui_field_size
+        GarmentField.BRAND -> R.string.core_ui_field_brand
+        GarmentField.BOUGHT -> R.string.core_ui_field_bought
+        GarmentField.TAG -> R.string.core_ui_field_tag
     },
 )

@@ -3,6 +3,7 @@ package com.dressup.feature.wardrobe
 import com.dressup.core.model.Category
 import com.dressup.core.model.Garment
 import com.dressup.core.model.GarmentColour
+import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.Rating
 import com.dressup.core.model.Ratings
 import org.junit.Assert.assertEquals
@@ -105,5 +106,31 @@ class WardrobeFilterTest {
         fun sorted(sort: WardrobeSort) = applyFilter(all, categories, WardrobeFilter(sort = sort), wears).map { it.id }
         assertEquals(listOf(3L, 1L, 2L), sorted(WardrobeSort.MOST_WORN))
         assertEquals(listOf(2L, 3L, 1L), sorted(WardrobeSort.LEAST_WORN))
+    }
+
+    @Test
+    fun `details filter like the rest, whatever their case`() {
+        val old = blueShirt.copy(details = GarmentDetails(bought = "Second hand", tags = listOf("Summer")))
+        val filter = WardrobeFilter().select(FilterKind.BOUGHT, setOf("second hand"))
+        assertEquals(listOf(1L), applyFilter(listOf(old, blackPants), categories, filter).map { it.id })
+        assertEquals(emptyList<Long>(), ids(WardrobeFilter().select(FilterKind.TAG, setOf("Summer"))))
+    }
+
+    @Test
+    fun `choices count what they give with the other filters, and empty ones are left out`() {
+        val choices = filterChoices(all, categories, WardrobeFilter(categoryIds = setOf(pants.id)))
+        assertEquals(listOf("black" to 1, "blue" to 1), choices.getValue(FilterKind.COLOUR).map { it.key to it.count })
+        // Within the same kind, the other choices stay, as picking them adds to what is shown.
+        assertEquals(listOf("Pants" to 2, "Shirt" to 1), choices.getValue(FilterKind.CATEGORY).map { it.label to it.count })
+
+        val black = filterChoices(all, categories, WardrobeFilter(colours = setOf(GarmentColour.BLACK)))
+        assertEquals(listOf("Pants"), black.getValue(FilterKind.CATEGORY).map { it.label })
+        assertEquals(false, FilterKind.SIZE in black)
+    }
+
+    @Test
+    fun `a filter on something that is gone is dropped`() {
+        val filter = WardrobeFilter(categoryIds = setOf(pants.id, 99)).select(FilterKind.TAG, setOf("Gone"))
+        assertEquals(WardrobeFilter(categoryIds = setOf(pants.id)).select(FilterKind.TAG, emptySet()), filter.onlyExisting(all))
     }
 }
