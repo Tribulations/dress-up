@@ -8,6 +8,7 @@ import com.dressup.core.data.photo.PhotoStorage
 import com.dressup.core.model.Category
 import com.dressup.core.model.CategoryChange
 import com.dressup.core.model.GarmentAspect
+import com.dressup.core.model.GarmentPicture
 import com.dressup.core.model.Rating
 import com.dressup.core.model.RatingChange
 import kotlinx.coroutines.Dispatchers
@@ -98,15 +99,15 @@ class GarmentDetailViewModelTest {
         garments.items.value = listOf(testGarment(1, listOf(SWEATER.id), photo = "photo.jpg"))
         val page = detail()
         assertTrue(page.loaded().canCutOut)
-        assertEquals(File("photo.jpg"), page.loaded().picture)
+        assertEquals(File("photo.jpg"), page.loaded().pictures.first().file)
 
-        page.vm.cutOut()
-        assertTrue(page.loaded().isCutout)
-        assertEquals(File("cutout.webp"), page.loaded().picture)
+        page.vm.cutOut("photo.jpg")
+        assertTrue(page.loaded().pictures.first().isCutout)
+        assertEquals(File("cutout.webp"), page.loaded().pictures.first().file)
 
-        page.vm.useOriginalPhoto()
-        assertFalse(page.loaded().isCutout)
-        assertEquals(File("photo.jpg"), page.loaded().picture)
+        page.vm.useOriginalPhoto("photo.jpg")
+        assertFalse(page.loaded().pictures.first().isCutout)
+        assertEquals(File("photo.jpg"), page.loaded().pictures.first().file)
     }
 
     @Test
@@ -114,14 +115,55 @@ class GarmentDetailViewModelTest {
         garments.items.value = listOf(testGarment(1, listOf(SWEATER.id), photo = "photo.jpg"))
         garments.cutoutResult = CutoutResult.NOTHING_FOUND
         val page = detail()
-        page.vm.cutOut()
+        page.vm.cutOut("photo.jpg")
         assertEquals(DetailMessage.NOTHING_FOUND, page.loaded().message)
-        assertFalse(page.loaded().cuttingOut)
+        assertNull(page.loaded().cuttingOut)
         page.vm.messageShown()
         assertNull(page.loaded().message)
 
         garments.items.value = listOf(testGarment(1, listOf(SWEATER.id), photo = null))
-        assertFalse(page.loaded().canCutOut)
+        assertTrue(page.loaded().pictures.isEmpty())
+    }
+
+    private fun garmentWith(vararg pictures: GarmentPicture) {
+        garments.items.value = listOf(testGarment(1, listOf(SWEATER.id)).withPictures(pictures.toList()))
+    }
+
+    private fun TestScopeHolder.photos() = loaded().pictures.map { it.photo }
+
+    @Test
+    fun `the primary photo can be changed, and the page offers to remove its background`() = runTest {
+        garmentWith(GarmentPicture("a.jpg", "a.webp"), GarmentPicture("b.jpg"), GarmentPicture("c.jpg", "c.webp"))
+        val page = detail()
+        page.vm.makePrimary("c.jpg")
+        assertEquals(listOf("c.jpg", "a.jpg", "b.jpg"), page.photos())
+        assertNull(page.loaded().message) // it has a cut-out too
+
+        page.vm.makePrimary("b.jpg")
+        assertEquals(listOf("b.jpg", "c.jpg", "a.jpg"), page.photos())
+        assertEquals(DetailMessage.PRIMARY_HAS_BACKGROUND, page.loaded().message)
+
+        page.vm.cutOutPrimary()
+        assertTrue(page.loaded().pictures.first().isCutout)
+        assertEquals(File("c.webp"), page.loaded().pictures[1].file)
+    }
+
+    @Test
+    fun `going back to the original photo is not warned about`() = runTest {
+        garmentWith(GarmentPicture("a.jpg", "a.webp"), GarmentPicture("b.jpg"))
+        val page = detail()
+        page.vm.useOriginalPhoto("a.jpg")
+        assertNull(page.loaded().message)
+    }
+
+    @Test
+    fun `deleting the primary photo makes the next one primary`() = runTest {
+        garmentWith(GarmentPicture("a.jpg"), GarmentPicture("b.jpg"))
+        val page = detail()
+        page.vm.deletePhoto("a.jpg")
+        assertEquals(listOf("b.jpg"), page.photos())
+        page.vm.deletePhoto("b.jpg")
+        assertTrue(page.loaded().pictures.isEmpty())
     }
 
     private companion object {

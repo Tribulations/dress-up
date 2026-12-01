@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-01
+
+### Added
+- **Several photos per garment** (up to 10), one of them the **primary**: the one shown in the wardrobe, outfits and
+  diary.
+- On the garment's page, **swipe** through its photos, or tap one to see it **full screen** (pinch or double tap to
+  zoom). **+** adds photos, several at once from the gallery; **⋮** makes the shown photo the primary, removes its
+  background or deletes it (asks first).
+- The editor shows all photos as thumbnails, the primary with a star. Nothing changes until **Save**.
+- Every photo has its own cut-out. When the new primary still has its background, the app says so and offers to remove it.
+- Exports include all photos (`morePhotos`). Older exports still import; v0.2.3 imports a new one without the extra photos.
+
+### Changed
+- In the editor, **Take photo** and **From gallery** add a photo instead of replacing the one there was.
+- **Use the original photo** is now in the photo's ⋮ menu.
+- The test user has three garments with several photos (after a **Reset**).
+
 ### Fixed
 - A photo being taken could be lost when the phone's storage was nearly full: Android may empty the app's cache while
   the camera is open, so the camera now writes to the app's own files instead.

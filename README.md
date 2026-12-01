@@ -7,7 +7,7 @@ diary, rate and review your garments, put them in lists and see statistics about
 inspiration from **Letterboxd**: what Letterboxd does for the films you watch, dress-up does for the clothes in
 your wardrobe.
 
-> **Current state (2026-11-29): v0.2.3 released** (milestones M1, the wardrobe, and M2, the diary and backup: outfits
+> **Current state (2026-12-01): v0.2.4 released** (milestones M1, the wardrobe, and M2, the diary and backup: outfits
 > with ratings, a wear diary with occasions, wear counts, export and import, plus profiles, a test user and cut-outs).
 > Download the APK from [GitHub releases](https://github.com/Tribulations/dress-up/releases). Tested on the emulator;
 > not yet on the phone (STATUS.md). Next: lists and statistics (M3).
@@ -20,6 +20,7 @@ your wardrobe.
 | Garment name and description; the name is the page's title, the categories go underneath | 🧪 Built in v0.1.2, tested on the emulator |
 | Several categories per garment (the first is the main one) | 🧪 Built in v0.1.2, tested on the emulator |
 | Rate the details (fit, comfort, quality, style, easy care) and write a review | 🧪 Built in v0.1.2, tested on the emulator |
+| Several photos per garment, one of them the primary: swipe, full screen, add, delete, make primary | 🧪 Built in v0.2.4, tested on the emulator |
 | Remove the background from a garment's photo, on the phone (optional adapter, ML Kit) | 🧪 Built in v0.1.2, tested on the emulator |
 | Outfits: pick garments from a gallery and lay them out as a collage | 🧪 Built in v0.1.2, tested on the emulator |
 | Turn garments on the outfit board; outfit backgrounds (a colour or your own picture) | 🧪 Built in v0.2.1, tested on the emulator |

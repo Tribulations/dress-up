@@ -63,7 +63,7 @@ fun ProfilesRoute(profiles: ProfileRepository, onBack: () -> Unit) {
 @Composable
 private fun ProfilesScreen(state: ProfilesUiState, viewModel: ProfilesViewModel, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
-    SnackbarMessage(snackbar, state.message?.let { stringResource(it.textRes) }, viewModel::messageShown)
+    SnackbarMessage(snackbar, state.message?.let { stringResource(it.textRes) }, onShown = viewModel::messageShown)
 
     Scaffold(
         topBar = {

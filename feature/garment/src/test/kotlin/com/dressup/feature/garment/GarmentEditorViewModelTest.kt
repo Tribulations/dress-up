@@ -11,6 +11,7 @@ import com.dressup.core.model.GarmentColour
 import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.GarmentField
 import com.dressup.core.model.GarmentDraft
+import com.dressup.core.model.GarmentPicture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -73,7 +74,7 @@ class GarmentEditorViewModelTest {
 
         assertEquals(
             GarmentDraft(
-                null, "Coola favvis tröjan", "Lambswool", listOf(SHIRT.id, PANTS.id), listOf(GarmentColour.NAVY, GarmentColour.BLUE), null,
+                null, "Coola favvis tröjan", "Lambswool", listOf(SHIRT.id, PANTS.id), listOf(GarmentColour.NAVY, GarmentColour.BLUE), emptyList(),
             ),
             garments.savedDrafts.single(),
         )
@@ -88,7 +89,7 @@ class GarmentEditorViewModelTest {
         assertEquals(listOf(PANTS.id, SHIRT.id), vm.uiState.value.selectedCategoryIds)
         assertEquals("Old jeans", vm.uiState.value.name)
 
-        vm.removePhoto()
+        vm.removePhoto("original.jpg")
         assertTrue(photos.deleted.isEmpty())
     }
 
@@ -163,6 +164,60 @@ class GarmentEditorViewModelTest {
         assertEquals(GarmentDetails(size = "8", tags = listOf("Wool")), vm.uiState.value.details)
     }
 
+    @Test
+    fun `photos are rearranged in the draft, and only saving changes the garment`() = runTest {
+        val before = listOf(GarmentPicture("a.jpg", "a.webp"), GarmentPicture("b.jpg"), GarmentPicture("c.jpg"))
+        garments.items.value = listOf(garment(7, null).withPictures(before))
+        val vm = editor(id = 7)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        assertEquals("a.jpg", vm.uiState.value.shownPicture?.photo)
+
+        vm.makePrimary("c.jpg")
+        assertTrue(vm.uiState.value.lostPrimaryCutout)
+        vm.removePhoto("c.jpg")
+        assertEquals("a.jpg", vm.uiState.value.shownPicture?.photo)
+        assertFalse(vm.uiState.value.lostPrimaryCutout)
+        vm.makePrimary("b.jpg")
+        assertEquals(before, garments.items.value.single().pictures)
+        assertTrue(photos.deleted.isEmpty())
+
+        vm.save()
+        assertEquals(listOf("b.jpg", "a.jpg"), garments.savedDrafts.single().photos)
+    }
+
+    @Test
+    fun `new photos go last, survive a stop of the app, and are deleted at once when removed unsaved`() = runTest {
+        val saved = SavedStateHandle()
+        garments.items.value = listOf(garment(7, "original.jpg"))
+        val first = editor(id = 7, saved = saved)
+        first.addPhotos(listOf(Uri.EMPTY, Uri.EMPTY))
+
+        val vm = editor(id = 7, saved = saved)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        assertEquals(listOf("original.jpg", "new1.jpg", "new2.jpg"), vm.uiState.value.pictures.map { it.photo })
+        assertEquals("new2.jpg", vm.uiState.value.shownPicture?.photo)
+
+        vm.removePhoto("new2.jpg")
+        assertEquals(listOf("new2.jpg"), photos.deleted)
+        assertEquals("new1.jpg", vm.uiState.value.shownPicture?.photo)
+    }
+
+    @Test
+    fun `photos over the limit are not imported, and one that fails doesn't stop the others`() = runTest {
+        val vm = editor()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        vm.addPhotos(List(12) { Uri.EMPTY })
+        assertEquals(10, vm.uiState.value.pictures.size)
+        assertEquals(10, photos.imports)
+        assertEquals(EditorMessage.PHOTO_LIMIT, vm.uiState.value.message)
+
+        repeat(3) { vm.removePhoto("new${it + 1}.jpg") }
+        photos.failOn = 12
+        vm.addPhotos(List(3) { Uri.EMPTY })
+        assertEquals(9, vm.uiState.value.pictures.size)
+        assertEquals(EditorMessage.PHOTO_FAILED, vm.uiState.value.message)
+    }
+
     private fun garment(id: Long, photo: String?) =
         testGarment(id, categoryIds = listOf(PANTS.id, SHIRT.id), photo = photo).copy(name = "Old jeans")
 
@@ -187,8 +242,13 @@ class GarmentEditorViewModelTest {
 
     private class FakePhotos : PhotoStorage {
         val deleted = mutableListOf<String>()
+        var imports = 0
+        var failOn = 0
         override fun newCaptureUri(): Uri = error("not used in these tests")
-        override suspend fun import(source: Uri): Result<String> = Result.success("new.jpg")
+        override suspend fun import(source: Uri): Result<String> {
+            imports++
+            return if (imports == failOn) Result.failure(java.io.IOException()) else Result.success("new$imports.jpg")
+        }
         override fun file(fileName: String) = File(fileName)
         override suspend fun delete(fileName: String) { deleted += fileName }
         override suspend fun deleteAllExcept(keep: Set<String>) = Unit

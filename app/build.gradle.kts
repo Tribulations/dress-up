@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.dressup.app"
-        versionCode = 7
-        versionName = "0.2.3"
+        versionCode = 8
+        versionName = "0.2.4"
     }
 
     // One dedicated release key, kept outside the repo and referenced from local.properties

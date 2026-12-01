@@ -138,7 +138,7 @@ fun DiaryEditorScreen(
     onNote: (String) -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
-    SnackbarMessage(snackbar, stringResource(R.string.diary_save_failed).takeIf { state.saveFailed }, onSaveFailedShown)
+    SnackbarMessage(snackbar, stringResource(R.string.diary_save_failed).takeIf { state.saveFailed }, onShown = onSaveFailedShown)
     Scaffold(
         topBar = {
             TopAppBar(

@@ -71,7 +71,8 @@ since v0.1.2 (`MIGRATION_1_2`: the old garments table is renamed, copied into th
 row and its category link are in the new tables), version 3 since v0.2.0 (a Room auto-migration: it only adds outfit
 rating columns and the outfit-aspect and diary tables), version 4 since v0.2.1 (auto-migration: outfit backgrounds and
 garment rotation on the board), version 5 since v0.2.2 (auto-migration: `colourKey` renamed to `colourKeys`, the lock
-of outfit items), version 6 since v0.2.3 (auto-migration: size, brand, bought and the tags table).
+of outfit items), version 6 since v0.2.3 (auto-migration: size, brand, bought and the tags table), version 7
+since v0.2.4 (auto-migration: the garment photos table).
 
 - **Garment** (`garments`): id, **name (optional**, e.g. "Coola favvis tröjan", at most 40 characters),
   **description (optional**, 500), colourKeys (optional, §5 Colour), photoFileName (optional), **cutoutFileName** (optional, the
@@ -81,6 +82,9 @@ of outfit items), version 6 since v0.2.3 (auto-migration: size, brand, bought an
 - **Tags** (`garment_tags`: garmentId, tag, position; v0.2.3): any number of free texts ("Summer", "Wool"). A category
   says what a garment *is*; size, brand, bought and tags are facts *about* it. They are plain text with no table of
   values: what can be picked is what other garments have, and case doesn't matter (`GarmentDetails`, `GarmentField`).
+- **A garment's other photos** (`garment_photos`: garmentId, position, photoFileName, cutoutFileName; v0.2.4): the
+  garment's own row holds its **primary** photo and cut-out (what the grid, outfits and diary show), and this table only
+  the others, so no photo is stored in two places. `Garment.pictures` is all of them, the primary first. At most 10.
 - **A garment's categories** (`garment_categories`: garmentId, categoryId, position): **at least one, possibly
   several** (e.g. Sweater + Sportswear). Position 0 is the **main** category: it is shown first, used for sorting, and
   stands in as the title when the garment has no name. Added 2026-11-19 (before: exactly one category per garment).
@@ -195,12 +199,19 @@ Never losing work or photos:
   stops dress-up while the camera is open, the editor comes back with the category, colours and new photo.
   All three editors (garment, outfit, diary) keep their inputs as one `@Serializable` draft class in a `SavedDraft`
   (`core:ui`, JSON under one key), so a field added to the draft is saved with it.
+- `GarmentDao.pictureFileNames` must list every column that names a picture file: the clean-up deletes all others.
 - On edit, the old photo file is deleted only **after** the database points at the new one.
-- A photo taken in the editor and then replaced before saving is deleted at once. A photo from an editor that was left
+- A photo added in the editor and removed again before saving is deleted at once. A photo from an editor that was left
   without saving is removed by `DressUpData.cleanUpUnusedPhotos()`, which runs only on a **fresh** app start (not when
   Android restores the app, when an open editor may still need it).
-- Deleting a garment (after a confirmation dialog) deletes its photo and cut-out.
-- Replacing the photo removes the old photo's cut-out too (it no longer matches).
+- Deleting a garment (after a confirmation dialog) deletes its photos and cut-outs.
+- Deleting a photo deletes its cut-out too.
+
+Several photos (v0.2.4): the rules are one pure function, `changed(PictureChange)` in `core:model` (add, delete, make
+primary, set a cut-out). `GarmentRepository.changePictures` runs it in one transaction and then deletes the files no
+longer used; the editor runs it on its draft, where nothing is final until **Save**. The first photo is the primary.
+Outfits always show the primary one (decided 2026-12-01), and a new primary's background is not removed by itself: the
+garment page says so and offers it.
 
 ### 7.2 Rate, like and review (built in v0.1.0; aspects and review 2026-11-19)
 
@@ -238,7 +249,8 @@ after a switch (never while an editor might be open, §7.1).
 
 ### 7.5 Remove a photo's background (built 2026-11-19)
 
-1. **Remove background** on the garment page (shown when the garment has a photo and the build has the adapter).
+1. **Remove background** on the garment page (the primary photo has a button until it has a cut-out; the ⋮ menu has it
+   for any photo).
 2. `GarmentRepository.cutOut` decodes the photo and hands it to the `BackgroundRemover`. `MlKitBackgroundRemover`
    first makes sure the segmentation model is on the phone (`ModuleInstallClient`; Google Play services downloads it
    once, in its own process, with up to two minutes' wait), then runs ML Kit subject segmentation **on the device**.
@@ -312,6 +324,7 @@ chooses the place (Downloads, Google Drive, …) and the app needs no permission
     or `backgroundImage` (`images/<file>`), and a board item `rotation`. Since v0.2.2 a garment has `colours` (a list of
     keys) and a board item `locked`; the single `colour` of older files is still read. Empty fields are left out; ids only link
     things within the file.
+    Since v0.2.4 `photo`/`cutout` are the primary photo and `morePhotos` lists the others.
   - `images/`: every photo and cut-out, under the names the YAML gives (`photo: images/<file>.jpg`).
 - **Import** always adds a **new profile** (never touches an existing one) named after the file's profile, with " (2)"
   etc. if the name is taken, and offers **Switch to it**. Everything gets new ids. The zip is untrusted input: only
@@ -350,7 +363,7 @@ chooses to replace it. A category is only deleted (a built-in one: hidden) once 
 | `diary/{id}` | Diary entry: date, occasion, note, what was worn (to the outfit and each garment); edit, delete |
 | `diary-editor?id={id}&outfit={outfit}&garment={garment}` | Log a wear (from an outfit, a garment, or empty) or edit an entry |
 | `backup` | Export the active profile, import one |
-| `garment/{id}` | Garment page: picture (cut-out or photo) and **Remove background / Use the original photo**; then the **name as the title** with its categories (and colour) underneath, description, date added, rating, like, wear history and Log wear, the aspect ratings and the review; edit and delete |
+| `garment/{id}` | Garment page: its photos to swipe through (tap: full screen; **+** adds; **⋮**: make primary, remove background / use the original, delete); then the **name as the title** with its categories (and colour) underneath, description, date added, rating, like, wear history and Log wear, the aspect ratings and the review; edit and delete |
 | `editor?id={id}` | Add (no id) or edit a garment |
 | `categories` | All categories with their garment counts, searchable; per category or for several at once: merge, turn into a detail, remove; also rename (own) and hide/show |
 | `settings` | Profiles, Categories, Export & import, version |

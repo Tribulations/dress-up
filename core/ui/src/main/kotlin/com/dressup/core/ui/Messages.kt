@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,15 +47,18 @@ fun ListHeader(text: String) {
 
 /**
  * Shows [text] in [snackbar] each time it turns non-null, then calls [onShown] so the ViewModel can clear its one-off
- * message.
+ * message. With an [actionLabel], tapping it calls [onAction].
  */
 @Composable
-fun SnackbarMessage(snackbar: SnackbarHostState, text: String?, onShown: () -> Unit) {
+fun SnackbarMessage(snackbar: SnackbarHostState, text: String?, actionLabel: String? = null, onAction: () -> Unit = {}, onShown: () -> Unit) {
     val shown by rememberUpdatedState(onShown)
+    val acted by rememberUpdatedState(onAction)
     LaunchedEffect(text) {
         if (text != null) {
-            snackbar.showSnackbar(text)
+            val duration = if (actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Long
+            val result = snackbar.showSnackbar(text, actionLabel, duration = duration)
             shown()
+            if (result == SnackbarResult.ActionPerformed) acted()
         }
     }
 }

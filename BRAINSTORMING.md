@@ -90,13 +90,13 @@ milestone split is still a draft:
 
 Newest first. Each entry is dated.
 
-### 2026-11-30: Several photos per garment
+### 2026-11-30: Several photos per garment (built in v0.2.4)
 
 The user wants to add several photos to a garment. One is the **primary**, the one used in outfits. Browse a garment's
-photos, delete them and change which one is primary, still with a minimal, intuitive UX. **Proposed, not decided:**
+photos, delete them and change which one is primary, still with a minimal, intuitive UX. **Decided 2026-12-01** (ARCHITECTURE.md §5, §7.1):
 swipe through the photos on the garment page, with the actions for the shown one under it; add, delete and choose the
 primary one in the editor too; the garment row keeps the primary photo and a new table holds the others, so everything
-that shows a garment keeps working. Open: whether an outfit may use another photo than the primary one (proposed: no).
+that shows a garment keeps working. An outfit always uses the primary one; choosing a photo per outfit is an idea for later.
 
 ### 2026-11-29: Categories that stay manageable, and more garment details (built in v0.2.3)
 

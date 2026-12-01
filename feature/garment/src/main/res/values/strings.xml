@@ -4,7 +4,7 @@
     <string name="garment_edit">Edit</string>
     <string name="garment_delete">Delete</string>
     <string name="garment_delete_title">Delete this garment?</string>
-    <string name="garment_delete_message">The garment and its photo are removed from your wardrobe and from any outfit it is in. This can\'t be undone.</string>
+    <string name="garment_delete_message">The garment and its photos are removed from your wardrobe and from any outfit it is in. This can\'t be undone.</string>
     <string name="garment_cancel">Cancel</string>
     <string name="garment_no_photo">No photo</string>
     <string name="garment_photo">Garment photo</string>
@@ -17,6 +17,21 @@
     <string name="garment_cutout_nothing_found">No garment was found in the photo. A plain background helps.</string>
     <string name="garment_cutout_unavailable">Background removal isn\'t available on this phone. It needs Google Play services, which download it once.</string>
     <string name="garment_cutout_failed">The background couldn\'t be removed. Try again.</string>
+
+    <string name="garment_photo_actions">Photo actions</string>
+    <string name="garment_add_photo">Add photo</string>
+    <string name="garment_make_primary">Make primary</string>
+    <string name="garment_primary_photo">Primary photo</string>
+    <string name="garment_photo_of">Photo %1$d of %2$d</string>
+    <string name="garment_close">Close</string>
+    <string name="garment_delete_photo">Delete photo</string>
+    <string name="garment_delete_photo_title">Delete this photo?</string>
+    <string name="garment_delete_photo_message">This can\'t be undone.</string>
+    <string name="garment_delete_primary_message">It\'s the primary photo, so the next one becomes the primary and is shown in your wardrobe and outfits. This can\'t be undone.</string>
+    <string name="garment_delete_only_message">It\'s this garment\'s only photo. This can\'t be undone.</string>
+    <string name="garment_photo_limit">A garment can have at most 10 photos.</string>
+    <string name="garment_primary_has_background">The primary photo still has its background.</string>
+    <string name="garment_primary_background_hint">The primary photo still has its background. You can remove it on the garment\'s page after saving.</string>
 
     <string name="garment_new_title">New garment</string>
     <string name="garment_edit_title">Edit garment</string>

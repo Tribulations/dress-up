@@ -1,33 +1,23 @@
 package com.dressup.feature.garment
 
-import android.content.ActivityNotFoundException
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -38,13 +28,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -59,7 +46,6 @@ import com.dressup.core.model.GarmentField
 import com.dressup.core.model.MAX_DESCRIPTION_LENGTH
 import com.dressup.core.model.MAX_GARMENT_NAME_LENGTH
 import com.dressup.core.ui.ColourSwatch
-import com.dressup.core.ui.GarmentPhoto
 import com.dressup.core.ui.label
 import com.dressup.core.ui.rememberTypedText
 import com.dressup.core.ui.SnackbarMessage
@@ -78,16 +64,7 @@ fun GarmentEditorRoute(data: DressUpData, garmentId: Long?, onCancel: () -> Unit
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.savedGarmentId) { state.savedGarmentId?.let(onDone) }
 
-    // Saved, because the system may stop the app while the camera is open.
-    var pendingCapture by rememberSaveable { mutableStateOf<String?>(null) }
-    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val uri = pendingCapture
-        pendingCapture = null
-        if (taken && uri != null) viewModel.importPhoto(Uri.parse(uri))
-    }
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let(viewModel::importPhoto)
-    }
+    val photoSource = rememberPhotoSource(viewModel::newCaptureUri, viewModel::addPhotos, viewModel::cameraMissing)
 
     GarmentEditorScreen(
         state = state,
@@ -95,19 +72,12 @@ fun GarmentEditorRoute(data: DressUpData, garmentId: Long?, onCancel: () -> Unit
             when (action) {
                 EditorAction.Cancel -> onCancel()
                 EditorAction.Save -> viewModel.save()
-                EditorAction.TakePhoto -> {
-                    val uri = viewModel.newCaptureUri()
-                    pendingCapture = uri.toString()
-                    try {
-                        takePicture.launch(uri)
-                    } catch (_: ActivityNotFoundException) {
-                        pendingCapture = null
-                        viewModel.cameraMissing()
-                    }
-                }
-                EditorAction.PickPhoto ->
-                    pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                EditorAction.RemovePhoto -> viewModel.removePhoto()
+                EditorAction.TakePhoto -> photoSource.takePhoto()
+                EditorAction.PickPhotos -> photoSource.pickPhotos()
+                EditorAction.PhotoLimit -> viewModel.photoLimit()
+                is EditorAction.ShowPhoto -> viewModel.showPhoto(action.photo)
+                is EditorAction.MakePrimary -> viewModel.makePrimary(action.photo)
+                is EditorAction.RemovePhoto -> viewModel.removePhoto(action.photo)
                 is EditorAction.ToggleCategory -> viewModel.toggleCategory(action.id)
                 is EditorAction.SetName -> viewModel.setName(action.name)
                 is EditorAction.SetDescription -> viewModel.setDescription(action.description)
@@ -126,8 +96,11 @@ sealed interface EditorAction {
     data object Cancel : EditorAction
     data object Save : EditorAction
     data object TakePhoto : EditorAction
-    data object PickPhoto : EditorAction
-    data object RemovePhoto : EditorAction
+    data object PickPhotos : EditorAction
+    data object PhotoLimit : EditorAction
+    data class ShowPhoto(val photo: String) : EditorAction
+    data class MakePrimary(val photo: String) : EditorAction
+    data class RemovePhoto(val photo: String) : EditorAction
     data class ToggleCategory(val id: Long) : EditorAction
     data class SetName(val name: String) : EditorAction
     data class SetDescription(val description: String) : EditorAction
@@ -171,37 +144,11 @@ fun GarmentEditorScreen(state: GarmentEditorUiState, onAction: (EditorAction) ->
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            PhotoSection(state, onAction)
+            PhotosSection(state, onAction)
             NameSection(state, onAction)
             CategorySection(state, onAction)
             ColourSection(state, onAction)
             DetailsSection(state, onAction)
-        }
-    }
-}
-
-@Composable
-private fun PhotoSection(state: GarmentEditorUiState, onAction: (EditorAction) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth(0.6f).aspectRatio(3f / 4f).clip(RoundedCornerShape(8.dp))) {
-            GarmentPhoto(
-                photo = state.photo,
-                placeholder = stringResource(R.string.garment_no_photo),
-                contentDescription = stringResource(R.string.garment_photo),
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (state.importingPhoto) CircularProgressIndicator(Modifier.align(Alignment.Center))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
-            FilledTonalButton(onClick = { onAction(EditorAction.TakePhoto) }, enabled = !state.importingPhoto) {
-                Text(stringResource(R.string.garment_take_photo))
-            }
-            OutlinedButton(onClick = { onAction(EditorAction.PickPhoto) }, enabled = !state.importingPhoto) {
-                Text(stringResource(R.string.garment_pick_photo))
-            }
-        }
-        if (state.photo != null) {
-            TextButton(onClick = { onAction(EditorAction.RemovePhoto) }) { Text(stringResource(R.string.garment_remove_photo)) }
         }
     }
 }
@@ -265,6 +212,7 @@ internal fun Section(title: String, content: @Composable () -> Unit) {
 private val EditorMessage.textRes: Int
     get() = when (this) {
         EditorMessage.PHOTO_FAILED -> R.string.garment_photo_failed
+        EditorMessage.PHOTO_LIMIT -> R.string.garment_photo_limit
         EditorMessage.CAMERA_MISSING -> R.string.garment_camera_missing
         EditorMessage.SAVE_FAILED -> R.string.garment_save_failed
     }

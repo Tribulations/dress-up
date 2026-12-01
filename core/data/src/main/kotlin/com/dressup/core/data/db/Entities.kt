@@ -54,6 +54,21 @@ internal data class GarmentTagEntity(
     val position: Int,
 )
 
+/** One of a garment's photos besides its primary one, which is in the garment's own row. [position] is their order. */
+@Entity(
+    tableName = "garment_photos",
+    primaryKeys = ["garmentId", "position"],
+    foreignKeys = [
+        ForeignKey(entity = GarmentEntity::class, parentColumns = ["id"], childColumns = ["garmentId"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+internal data class GarmentPhotoEntity(
+    val garmentId: Long,
+    val position: Int,
+    val photoFileName: String,
+    val cutoutFileName: String?,
+)
+
 /** A garment's categories. A garment has at least one; [position] 0 is its main category. */
 @Entity(
     tableName = "garment_categories",
@@ -178,6 +193,7 @@ internal data class GarmentWithDetails(
     @Relation(parentColumn = "id", entityColumn = "garmentId") val categories: List<GarmentCategoryEntity>,
     @Relation(parentColumn = "id", entityColumn = "garmentId") val aspectRatings: List<AspectRatingEntity>,
     @Relation(parentColumn = "id", entityColumn = "garmentId") val tags: List<GarmentTagEntity> = emptyList(),
+    @Relation(parentColumn = "id", entityColumn = "garmentId") val photos: List<GarmentPhotoEntity> = emptyList(),
 )
 
 internal data class OutfitWithItems(

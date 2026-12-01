@@ -15,9 +15,14 @@ import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.GarmentDraft
 import com.dressup.core.model.GarmentField
 import com.dressup.core.model.MAX_DESCRIPTION_LENGTH
+import com.dressup.core.model.GarmentPicture
 import com.dressup.core.model.MAX_GARMENT_NAME_LENGTH
+import com.dressup.core.model.MAX_GARMENT_PHOTOS
+import com.dressup.core.model.PictureChange
 import com.dressup.core.model.SuggestionContext
+import com.dressup.core.model.changed
 import com.dressup.core.model.cleanValue
+import com.dressup.core.model.lostPrimaryCutout
 import com.dressup.core.model.suggestCategories
 import com.dressup.core.model.suggestValues
 import com.dressup.core.model.valueCounts
@@ -31,7 +36,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import java.io.File
 
 /** The editor's inputs, kept as a [SavedDraft], so a camera trip that kills the app doesn't lose them. */
 @Serializable
@@ -44,9 +48,12 @@ private data class EditorFields(
     /** In the order picked: the first is the main colour. */
     val colours: List<GarmentColour> = emptyList(),
     val details: GarmentDetails = GarmentDetails(),
-    val photoFileName: String? = null,
-    /** The photo the garment had when the editor opened; never deleted here, only replaced on save. */
-    val originalPhoto: String? = null,
+    /** The primary one first. */
+    val pictures: List<GarmentPicture> = emptyList(),
+    /** The pictures the garment had when the editor opened; their files are never deleted here, only by saving. */
+    val originalPictures: List<GarmentPicture> = emptyList(),
+    /** The photo shown large; the primary one when it isn't (or no longer) there. */
+    val shownPhoto: String? = null,
 )
 
 private data class EditorStatus(
@@ -56,7 +63,7 @@ private data class EditorStatus(
     val message: EditorMessage? = null,
 )
 
-enum class EditorMessage { PHOTO_FAILED, CAMERA_MISSING, SAVE_FAILED }
+enum class EditorMessage { PHOTO_FAILED, PHOTO_LIMIT, CAMERA_MISSING, SAVE_FAILED }
 
 /** What can be picked in a field: every [values] some garment has (with how many), and the [suggested] ones. */
 data class FieldChoices(val values: Map<String, Int> = emptyMap(), val suggested: List<String> = emptyList())
@@ -75,7 +82,12 @@ data class GarmentEditorUiState(
     /** In the order picked: the first is the main category. */
     val selectedCategoryIds: List<Long>,
     val colours: List<GarmentColour>,
-    val photo: File?,
+    /** The primary one first. */
+    val pictures: List<PictureUi>,
+    /** The one of [pictures] shown large. */
+    val shownPicture: PictureUi?,
+    /** The garment had a cut-out as its primary picture, and now has a photo with its background. */
+    val lostPrimaryCutout: Boolean,
     val importingPhoto: Boolean,
     val saving: Boolean,
     val savedGarmentId: Long?,
@@ -102,6 +114,7 @@ class GarmentEditorViewModel(
     private fun stateOf(f: EditorFields, s: EditorStatus, allCategories: List<Category>, allGarments: List<Garment>): GarmentEditorUiState {
         val others = allGarments.filter { it.id != garmentId }.sortedByDescending { it.createdAtMillis }
         val context = SuggestionContext(f.name, f.categoryIds, f.details, others)
+        val pictures = f.pictures.map { it.toUi(photos) }
         return GarmentEditorUiState(
             isNew = garmentId == null,
             loaded = f.loaded,
@@ -114,7 +127,9 @@ class GarmentEditorViewModel(
             description = f.description,
             selectedCategoryIds = f.categoryIds,
             colours = f.colours,
-            photo = f.photoFileName?.let(photos::file),
+            pictures = pictures,
+            shownPicture = pictures.firstOrNull { it.photo == f.shownPhoto } ?: pictures.firstOrNull(),
+            lostPrimaryCutout = garments.canCutOut && f.pictures.lostPrimaryCutout(f.originalPictures),
             importingPhoto = s.importingPhoto,
             saving = s.saving,
             savedGarmentId = s.savedGarmentId,
@@ -141,8 +156,8 @@ class GarmentEditorViewModel(
                     categoryIds = garment?.categoryIds.orEmpty(),
                     colours = garment?.colours.orEmpty(),
                     details = garment?.details ?: GarmentDetails(),
-                    photoFileName = garment?.photoFileName,
-                    originalPhoto = garment?.photoFileName,
+                    pictures = garment?.pictures.orEmpty(),
+                    originalPictures = garment?.pictures.orEmpty(),
                 )
             }
         }
@@ -174,26 +189,39 @@ class GarmentEditorViewModel(
 
     fun cameraMissing() = status.update { it.copy(message = EditorMessage.CAMERA_MISSING) }
 
-    /** Called with the camera's output or a photo picked from the gallery. */
-    fun importPhoto(source: Uri) {
+    fun photoLimit() = status.update { it.copy(message = EditorMessage.PHOTO_LIMIT) }
+
+    /** Called with the camera's output or the photos picked from the gallery. The last one added is shown. */
+    fun addPhotos(sources: List<Uri>) {
         status.update { it.copy(importingPhoto = true) }
         viewModelScope.launch {
-            photos.import(source)
-                .onSuccess { name -> replacePhoto(name) }
-                .onFailure { status.update { it.copy(message = EditorMessage.PHOTO_FAILED) } }
-            status.update { it.copy(importingPhoto = false) }
+            val imported = photos.importAll(sources, room = MAX_GARMENT_PHOTOS - draft.value.pictures.size)
+            draft.update {
+                it.copy(pictures = it.pictures.changed(PictureChange.Add(imported.names)), shownPhoto = imported.names.lastOrNull() ?: it.shownPhoto)
+            }
+            val message = when {
+                imported.failed -> EditorMessage.PHOTO_FAILED
+                imported.overLimit -> EditorMessage.PHOTO_LIMIT
+                else -> null
+            }
+            status.update { it.copy(importingPhoto = false, message = message ?: it.message) }
         }
     }
 
-    fun removePhoto() = replacePhoto(null)
+    fun showPhoto(photo: String) = draft.update { it.copy(shownPhoto = photo) }
 
-    private fun replacePhoto(newName: String?) {
-        val previous = draft.value.photoFileName
-        draft.update { it.copy(photoFileName = newName) }
-        // A photo taken in this editor and replaced before saving is never used: delete it now.
-        if (previous != null && previous != draft.value.originalPhoto && previous != newName) {
-            viewModelScope.launch { photos.delete(previous) }
-        }
+    fun makePrimary(photo: String) = draft.update {
+        it.copy(pictures = it.pictures.changed(PictureChange.MakePrimary(photo)), shownPhoto = photo)
+    }
+
+    /** A photo the garment already had is only taken out of the draft: its file is deleted by saving, not before. */
+    fun removePhoto(photo: String) {
+        val current = draft.value
+        // Shows its neighbour next, so removing several in a row doesn't jump back to the first.
+        val index = current.pictures.indexOfFirst { it.photo == photo }
+        val rest = current.pictures.changed(PictureChange.Delete(photo))
+        draft.update { it.copy(pictures = rest, shownPhoto = rest.getOrNull(index.coerceAtMost(rest.lastIndex))?.photo) }
+        if (index >= 0 && current.originalPictures.none { it.photo == photo }) viewModelScope.launch { photos.delete(photo) }
     }
 
     fun save() {
@@ -210,7 +238,7 @@ class GarmentEditorViewModel(
                         categoryIds = current.categoryIds,
                         colours = current.colours,
                         details = current.details,
-                        photoFileName = current.photoFileName,
+                        photos = current.pictures.map { it.photo },
                     ),
                 )
             }.onSuccess { id ->

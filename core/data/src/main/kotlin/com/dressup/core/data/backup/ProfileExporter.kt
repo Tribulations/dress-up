@@ -14,7 +14,7 @@ internal object ProfileExporter {
 
     suspend fun export(data: DressUpData, profileName: String, appVersion: String?, out: OutputStream, now: Instant): ExportResult.Done {
         val file = read(data, profileName, appVersion, now)
-        val pictures = (file.garments.flatMap { listOfNotNull(it.photo, it.cutout) } + file.outfits.mapNotNull { it.backgroundImage })
+        val pictures = (file.garments.flatMap { listOfNotNull(it.photo, it.cutout) + it.morePhotos.flatMap { more -> listOfNotNull(more.photo, more.cutout) } } + file.outfits.mapNotNull { it.backgroundImage })
             .distinct() // paths in the zip
         var written = 0
         val zip = ZipOutputStream(out)

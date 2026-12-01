@@ -8,17 +8,17 @@ Update this file whenever work starts, finishes or is verified.
 An item only counts as **tested** when it has been verified through automated tests,
 on a real device, or both. Record how it was tested.
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-12-01_
 
 ---
 
 ## 🚧 Currently working on
 
-_Nothing. v0.2.3 (searchable categories, clean-up, size, brand, bought and tags, suggestions) is released; M3 is next._
+_Nothing. v0.2.4 (several photos per garment) is released; M3 is next._
 
 ## 🧪 Implemented, not yet tested
 
-- **Everything in v0.1.0–v0.2.3 on the user's phone (Galaxy S20).** Only tested on the emulator so far (below). Things
+- **Everything in v0.1.0–v0.2.4 on the user's phone (Galaxy S20).** Only tested on the emulator so far (below). Things
   worth checking on the real phone: the Samsung camera app returns the photo, portrait photos are upright, the grid
   with real photos, **Remove background on real photos** (the emulator only had flat, made-up pictures, and its model
   download is the first one on that phone), pinching on the outfit board with real fingers, **export to and import
@@ -27,6 +27,9 @@ _Nothing. v0.2.3 (searchable categories, clean-up, size, brand, bought and tags,
   two fingers); dragging and the Size and Turn sliders were. Since v0.2.2 the gesture logic is the board's own
   (pinching with fingers on other garments should still move only the selected one): worth trying on the phone with a
   crowded outfit.
+- **Several photos per garment (v0.2.4):** pinching to zoom a full-screen photo (needs two fingers), and how an existing
+  outfit looks after its garment gets a primary photo of another shape. Leaving the page while photos are still being
+  added was not tried.
 - **A background photo taken with the camera** (only one from the gallery was tested), and the first-start import's
   error message (unit-tested only).
 - **Leaving the Profiles screen while the test user is being reset or created** now lets the fill finish
@@ -36,6 +39,18 @@ _Nothing. v0.2.3 (searchable categories, clean-up, size, brand, bought and tags,
   editing an existing entry were covered by unit tests only, not tapped through on the emulator.
 
 ## ✅ Done & tested
+
+- **Several photos per garment (v0.2.4, 2026-12-01).** Unit tests (152 in all): the picture rules, both ViewModels,
+  the export's pictures. Emulator (Medium_Phone_API_36, Android 16). **Debug** build, comparing the database with the photo
+  folder after each step (no missing and no left-over file): upgrade over v0.2.3 (database 6 → 7, all rows and files
+  the same), cold start with several photos (the clean-up keeps them), make primary with the message and its
+  **Remove background**, delete the primary and another photo, three from the gallery at once, the limit of 10, full
+  screen with double-tap zoom and panning, the editor (make primary, remove, add), the app killed while the camera was
+  open (editor and garment page), delete the garment. **Release** build: over v0.2.3 with data, camera, make primary, a real
+  cut-out, and test user export → import → export (32 garments, 61 pictures, identical including the pictures' bytes).
+  Found and fixed there: with the storage nearly full, Android emptied the cache while the camera was open and the new
+  photo was lost (tested again with the cache deleted during the camera trip); and the page stayed on another photo
+  after the editor changed the primary one.
 
 - **Categories that stay manageable, garment details and suggestions (v0.2.3, 2026-11-29).** Unit tests (135 in all):
   the category plans, suggestions, search, filter choices, the editor and the Categories ViewModel. Release build on

@@ -55,6 +55,8 @@ internal data class GarmentFile(
     val colour: String? = null,
     val photo: String? = null,
     val cutout: String? = null,
+    /** The photos besides [photo], which is the primary one. */
+    val morePhotos: List<PhotoFile> = emptyList(),
     val rating: Double? = null,
     val aspects: Map<String, Double> = emptyMap(),
     val review: String? = null,
@@ -66,6 +68,10 @@ internal data class GarmentFile(
     val bought: String? = null,
     val tags: List<String> = emptyList(),
 )
+
+/** Paths in the zip, as in [GarmentFile]. */
+@Serializable
+internal data class PhotoFile(val photo: String, val cutout: String? = null)
 
 @Serializable
 internal data class OutfitFile(

@@ -11,6 +11,7 @@ import com.dressup.core.model.GarmentAspect
 import com.dressup.core.model.GarmentDraft
 import com.dressup.core.model.GarmentField
 import com.dressup.core.model.RatingChange
+import com.dressup.core.model.PictureChange
 import com.dressup.core.model.Ratings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -129,8 +130,8 @@ class CategoriesViewModelTest {
         override fun garment(id: Long): Flow<Garment?> = MutableStateFlow(null)
         override suspend fun save(draft: GarmentDraft) = 0L
         override suspend fun rate(id: Long, change: RatingChange<GarmentAspect>) = Unit
-        override suspend fun cutOut(id: Long) = CutoutResult.FAILED
-        override suspend fun removeCutout(id: Long) = Unit
+        override suspend fun cutOut(id: Long, photo: String) = CutoutResult.FAILED
+        override suspend fun changePictures(id: Long, change: PictureChange) = Unit
         override suspend fun delete(id: Long) = Unit
     }
 

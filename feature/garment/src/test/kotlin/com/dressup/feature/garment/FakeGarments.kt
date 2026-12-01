@@ -8,7 +8,10 @@ import com.dressup.core.model.DiaryEntry
 import com.dressup.core.model.Garment
 import com.dressup.core.model.GarmentAspect
 import com.dressup.core.model.GarmentDraft
+import com.dressup.core.model.GarmentPicture
+import com.dressup.core.model.PictureChange
 import com.dressup.core.model.RatingChange
+import com.dressup.core.model.changed
 import com.dressup.core.model.Ratings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +28,12 @@ internal fun testGarment(id: Long, categoryIds: List<Long>, photo: String? = nul
     cutoutFileName = cutout,
     ratings = Ratings(),
     createdAtMillis = 0,
+)
+
+internal fun Garment.withPictures(pictures: List<GarmentPicture>) = copy(
+    photoFileName = pictures.firstOrNull()?.photo,
+    cutoutFileName = pictures.firstOrNull()?.cutout,
+    morePictures = pictures.drop(1),
 )
 
 internal class FakeGarments : GarmentRepository {
@@ -49,11 +58,11 @@ internal class FakeGarments : GarmentRepository {
             },
         )
     }
-    override suspend fun cutOut(id: Long): CutoutResult {
-        if (cutoutResult == CutoutResult.DONE) change(id) { it.copy(cutoutFileName = "cutout.webp") }
+    override suspend fun cutOut(id: Long, photo: String): CutoutResult {
+        if (cutoutResult == CutoutResult.DONE) changePictures(id, PictureChange.SetCutout(photo, "cutout.webp"))
         return cutoutResult
     }
-    override suspend fun removeCutout(id: Long) = change(id) { it.copy(cutoutFileName = null) }
+    override suspend fun changePictures(id: Long, change: PictureChange) = change(id) { it.withPictures(it.pictures.changed(change)) }
     override suspend fun delete(id: Long) = items.update { list -> list.filterNot { it.id == id } }
 
     private fun change(id: Long, edit: (Garment) -> Garment) =

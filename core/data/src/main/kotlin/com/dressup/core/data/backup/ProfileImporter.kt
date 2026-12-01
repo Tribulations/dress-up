@@ -73,6 +73,7 @@ internal object ProfileImporter {
             val garmentIds = HashMap<Long, Long>()
             file.garments.forEach { g ->
                 val id = garmentDao.insert(g.toEntity(picture, now))
+                garmentDao.setPictures(id, g.pictures(picture))
                 if (g.id !in garmentIds) garmentIds[g.id] = id
                 val categories = g.categories.mapNotNull(categoryIds::get).distinct().ifEmpty { listOf(fallbackCategory) }
                 garmentDao.setCategories(id, categories)

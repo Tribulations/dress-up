@@ -5,7 +5,8 @@ package com.dressup.core.model
  *
  * Only a category is required: [categoryIds] has at least one, the first being the main one (it sorts the garment and
  * stands in for a missing [name]). [photoFileName] and [cutoutFileName] are files in the app's private photo folder;
- * the cut-out is the photo with its background removed, shown instead of the photo when there is one.
+ * the cut-out is the photo with its background removed, shown instead of the photo when there is one. They are the
+ * primary picture; [morePictures] are the others, and [pictures] has them all.
  */
 data class Garment(
     val id: Long,
@@ -19,7 +20,12 @@ data class Garment(
     val ratings: Ratings<GarmentAspect>,
     val createdAtMillis: Long,
     val details: GarmentDetails = GarmentDetails(),
+    val morePictures: List<GarmentPicture> = emptyList(),
 ) {
+    /** All its pictures, the primary one first. One with only a cut-out file uses that as its photo, so it's never lost. */
+    val pictures: List<GarmentPicture>
+        get() = listOfNotNull(pictureFileName?.let { GarmentPicture(photoFileName ?: it, cutoutFileName) }) + morePictures
+
     /** The cut-out when there is one, otherwise the photo. */
     val pictureFileName: String? get() = cutoutFileName ?: photoFileName
 }
@@ -31,7 +37,8 @@ data class GarmentDraft(
     val description: String?,
     val categoryIds: List<Long>,
     val colours: List<GarmentColour>,
-    val photoFileName: String?,
+    /** The photos' file names, the primary one first. Photos the garment already has keep their cut-outs. */
+    val photos: List<String>,
     val details: GarmentDetails = GarmentDetails(),
 )
 

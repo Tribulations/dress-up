@@ -11,12 +11,15 @@ import com.dressup.core.data.db.OutfitEntity
 import com.dressup.core.data.db.OutfitItemEntity
 import com.dressup.core.data.db.OutfitWithItems
 import com.dressup.core.data.details
+import com.dressup.core.data.morePictures
 import com.dressup.core.model.BoardColour
 import com.dressup.core.model.GarmentAspect
 import com.dressup.core.model.GarmentColour
 import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.MAX_DESCRIPTION_LENGTH
 import com.dressup.core.model.MAX_GARMENT_NAME_LENGTH
+import com.dressup.core.model.GarmentPicture
+import com.dressup.core.model.MAX_GARMENT_PHOTOS
 import com.dressup.core.model.MAX_NOTE_LENGTH
 import com.dressup.core.model.MAX_OCCASION_LENGTH
 import com.dressup.core.model.MAX_OUTFIT_NAME_LENGTH
@@ -51,6 +54,7 @@ internal fun GarmentWithDetails.toFile(): GarmentFile = GarmentFile(
     colours = GarmentColour.listFromKeys(garment.colourKeys).map { it.key },
     photo = garment.photoFileName?.let(::zipPath),
     cutout = garment.cutoutFileName?.let(::zipPath),
+    morePhotos = morePictures().map { PhotoFile(zipPath(it.photo), it.cutout?.let(::zipPath)) },
     rating = stars(garment.ratingHalfStars),
     aspects = aspectStars(aspectRatings.map { it.aspectKey to it.halfStars }),
     review = garment.review,
@@ -90,13 +94,20 @@ internal fun GarmentFile.toEntity(picture: (String) -> String?, now: Long) = Gar
     name = cleanText(name, MAX_GARMENT_NAME_LENGTH),
     description = cleanText(description, MAX_DESCRIPTION_LENGTH),
     colourKeys = colourKeys(this),
-    photoFileName = photo?.let(picture),
-    cutoutFileName = cutout?.let(picture),
+    photoFileName = null, // see pictures()
     ratingHalfStars = halfStars(rating),
     review = cleanText(review, MAX_REVIEW_LENGTH),
     liked = liked,
     createdAtMillis = millis(added) ?: now,
 )
+
+/** The garment's pictures, the primary one first. A missing photo is skipped, so the next one becomes the primary. */
+internal fun GarmentFile.pictures(picture: (String) -> String?): List<GarmentPicture> =
+    (listOf(photo to cutout) + morePhotos.map { it.photo to it.cutout }).mapNotNull { (photoPath, cutoutPath) ->
+        val cutoutFile = cutoutPath?.let(picture)
+        val photoFile = photoPath?.let(picture) ?: cutoutFile
+        photoFile?.let { GarmentPicture(it, cutoutFile) }
+    }.distinctBy { it.photo }.take(MAX_GARMENT_PHOTOS)
 
 internal fun GarmentFile.details() = GarmentDetails(size, brand, bought, tags).cleaned()
 

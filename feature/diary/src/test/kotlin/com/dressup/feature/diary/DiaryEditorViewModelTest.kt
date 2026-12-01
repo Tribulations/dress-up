@@ -21,6 +21,7 @@ import com.dressup.core.model.OutfitAspect
 import com.dressup.core.model.OutfitDraft
 import com.dressup.core.model.OutfitItem
 import com.dressup.core.model.RatingChange
+import com.dressup.core.model.PictureChange
 import com.dressup.core.model.Ratings
 import com.dressup.core.ui.BOARD_ASPECT_RATIO
 import kotlinx.coroutines.Dispatchers
@@ -201,8 +202,8 @@ class DiaryEditorViewModelTest {
         override suspend fun save(draft: GarmentDraft) = 0L
         override suspend fun rate(id: Long, change: RatingChange<GarmentAspect>) = Unit
         override val canCutOut = false
-        override suspend fun cutOut(id: Long) = CutoutResult.UNAVAILABLE
-        override suspend fun removeCutout(id: Long) = Unit
+        override suspend fun cutOut(id: Long, photo: String) = CutoutResult.UNAVAILABLE
+        override suspend fun changePictures(id: Long, change: PictureChange) = Unit
         override suspend fun delete(id: Long) = Unit
     }
 

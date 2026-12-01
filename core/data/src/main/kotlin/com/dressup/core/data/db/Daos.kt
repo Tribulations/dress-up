@@ -7,6 +7,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.dressup.core.data.RatingColumns
 import com.dressup.core.model.GarmentDetails
+import com.dressup.core.model.GarmentPicture
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -22,14 +23,15 @@ internal interface GarmentDao : RatingColumns {
     @Query("SELECT * FROM garments WHERE id = :id")
     suspend fun get(id: Long): GarmentEntity?
 
+    @Transaction
+    @Query("SELECT * FROM garments WHERE id = :id")
+    suspend fun getWithDetails(id: Long): GarmentWithDetails?
+
     @Insert
     suspend fun insert(garment: GarmentEntity): Long
 
-    @Query(
-        "UPDATE garments SET name = :name, description = :description, colourKeys = :colourKeys, " +
-            "photoFileName = :photoFileName WHERE id = :id",
-    )
-    suspend fun updateDetails(id: Long, name: String?, description: String?, colourKeys: String?, photoFileName: String?)
+    @Query("UPDATE garments SET name = :name, description = :description, colourKeys = :colourKeys WHERE id = :id")
+    suspend fun updateDetails(id: Long, name: String?, description: String?, colourKeys: String?)
 
     @Query("UPDATE garments SET size = :size, brand = :brand, bought = :bought WHERE id = :id")
     suspend fun setSizeBrandBought(id: Long, size: String?, brand: String?, bought: String?)
@@ -54,8 +56,27 @@ internal interface GarmentDao : RatingColumns {
         insertCategories(categoryIds.distinct().mapIndexed { position, categoryId -> GarmentCategoryEntity(id, categoryId, position) })
     }
 
-    @Query("UPDATE garments SET cutoutFileName = :fileName WHERE id = :id")
-    suspend fun setCutout(id: Long, fileName: String?)
+    @Query("UPDATE garments SET photoFileName = :photoFileName, cutoutFileName = :cutoutFileName WHERE id = :id")
+    suspend fun setPrimaryPicture(id: Long, photoFileName: String?, cutoutFileName: String?)
+
+    @Query("DELETE FROM garment_photos WHERE garmentId = :garmentId")
+    suspend fun deletePhotos(garmentId: Long)
+
+    @Insert
+    suspend fun insertPhotos(photos: List<GarmentPhotoEntity>)
+
+    /** Replaces the garment's pictures, the primary one first. Call in a transaction. */
+    suspend fun setPictures(id: Long, pictures: List<GarmentPicture>) {
+        val primary = pictures.firstOrNull()
+        setPrimaryPicture(id, primary?.photo, primary?.cutout)
+        setMorePictures(id, pictures.drop(1))
+    }
+
+    /** Replaces the pictures besides the primary one. Call in a transaction. */
+    suspend fun setMorePictures(id: Long, pictures: List<GarmentPicture>) {
+        deletePhotos(id)
+        insertPhotos(pictures.mapIndexed { position, picture -> GarmentPhotoEntity(id, position, picture.photo, picture.cutout) })
+    }
 
     @Query("UPDATE garments SET ratingHalfStars = :halfStars WHERE id = :id")
     override suspend fun setRating(id: Long, halfStars: Int?)
@@ -69,10 +90,15 @@ internal interface GarmentDao : RatingColumns {
     @Query("DELETE FROM garments WHERE id = :id")
     suspend fun delete(id: Long)
 
-    /** Every picture file in use: garment photos and cut-outs, and outfit background images. */
+    /**
+     * Every picture file in use: garment photos and cut-outs, and outfit background images. The clean-up deletes every
+     * other file, so a new column or table with picture files must be added here first.
+     */
     @Query(
         "SELECT photoFileName FROM garments WHERE photoFileName IS NOT NULL " +
             "UNION SELECT cutoutFileName FROM garments WHERE cutoutFileName IS NOT NULL " +
+            "UNION SELECT photoFileName FROM garment_photos " +
+            "UNION SELECT cutoutFileName FROM garment_photos WHERE cutoutFileName IS NOT NULL " +
             "UNION SELECT backgroundFileName FROM outfits WHERE backgroundFileName IS NOT NULL",
     )
     suspend fun pictureFileNames(): List<String>

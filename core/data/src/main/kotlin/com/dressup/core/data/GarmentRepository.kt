@@ -13,10 +13,14 @@ import com.dressup.core.model.Garment
 import com.dressup.core.model.GarmentAspect
 import com.dressup.core.model.GarmentColour
 import com.dressup.core.model.GarmentDraft
+import com.dressup.core.model.GarmentPicture
 import com.dressup.core.model.MAX_DESCRIPTION_LENGTH
 import com.dressup.core.model.MAX_GARMENT_NAME_LENGTH
+import com.dressup.core.model.PictureChange
 import com.dressup.core.model.RatingChange
+import com.dressup.core.model.changed
 import com.dressup.core.model.cleanText
+import com.dressup.core.model.unusedFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -29,18 +33,18 @@ interface GarmentRepository : RatingStore<GarmentAspect> {
 
     /**
      * Saves a new garment or updates an existing one, and returns its id. [GarmentDraft.categoryIds] must not be empty.
-     * A replaced photo file is deleted, and so is the old photo's cut-out.
+     * Photos that are no longer in it are deleted, with their cut-outs.
      */
     suspend fun save(draft: GarmentDraft): Long
 
     /** Whether this build can remove backgrounds at all ([BackgroundRemover.isAvailable]). */
     val canCutOut: Boolean
 
-    /** Makes a cut-out of the garment's photo (the photo itself is kept, so this can be undone). */
-    suspend fun cutOut(id: Long): CutoutResult
+    /** Adds, deletes or rearranges the garment's pictures. Files that are no longer used are deleted. */
+    suspend fun changePictures(id: Long, change: PictureChange)
 
-    /** Goes back to showing the photo: deletes the cut-out. */
-    suspend fun removeCutout(id: Long)
+    /** Makes a cut-out of one of the garment's photos (the photo itself is kept, so this can be undone). */
+    suspend fun cutOut(id: Long, photo: String): CutoutResult
 
     /** Deletes the garment, its photo and cut-out files; it also disappears from the outfits it was in. */
     suspend fun delete(id: Long)
@@ -65,48 +69,62 @@ internal class RoomGarmentRepository(
         require(draft.categoryIds.isNotEmpty()) { "A garment needs a category" }
         val name = cleanText(draft.name, MAX_GARMENT_NAME_LENGTH)
         val description = cleanText(draft.description, MAX_DESCRIPTION_LENGTH)
-        val existingId = draft.id
-        if (existingId == null) {
-            return database.withTransaction {
-                val id = dao.insert(
-                    GarmentEntity(
-                        name = name,
-                        description = description,
-                        colourKeys = GarmentColour.keysOf(draft.colours),
-                        photoFileName = draft.photoFileName,
-                        ratingHalfStars = null,
-                        liked = false,
-                        createdAtMillis = clock(),
-                    ),
-                )
-                dao.setCategories(id, draft.categoryIds)
-                dao.setDetails(id, draft.details)
-                id
-            }
+        val colourKeys = GarmentColour.keysOf(draft.colours)
+        var unused = emptySet<String>()
+        val id = database.withTransaction {
+            val id = draft.id ?: dao.insert(
+                GarmentEntity(
+                    name = name,
+                    description = description,
+                    colourKeys = colourKeys,
+                    photoFileName = null,
+                    ratingHalfStars = null,
+                    liked = false,
+                    createdAtMillis = clock(),
+                ),
+            )
+            if (draft.id != null) dao.updateDetails(id, name, description, colourKeys)
+            dao.setCategories(id, draft.categoryIds)
+            dao.setDetails(id, draft.details)
+            val before = pictures(id)
+            val cutouts = before.associate { it.photo to it.cutout }
+            val after = draft.photos.distinct().map { GarmentPicture(it, cutouts[it]) }
+            dao.setPictures(id, after)
+            unused = after.unusedFiles(before)
+            id
         }
-        val previous = dao.get(existingId)
-        val photoChanged = previous != null && previous.photoFileName != draft.photoFileName
+        // Only after the row points at the new photos, so a crash in between never loses the garment's pictures.
+        unused.forEach { photos.delete(it) }
+        return id
+    }
+
+    private suspend fun pictures(id: Long): List<GarmentPicture> = dao.getWithDetails(id)?.toModel()?.pictures.orEmpty()
+
+    override suspend fun changePictures(id: Long, change: PictureChange) {
+        var unused = emptySet<String>()
         database.withTransaction {
-            dao.updateDetails(existingId, name, description, GarmentColour.keysOf(draft.colours), draft.photoFileName)
-            dao.setCategories(existingId, draft.categoryIds)
-            dao.setDetails(existingId, draft.details)
-            if (photoChanged) dao.setCutout(existingId, null)
+            val exists = dao.get(id) != null
+            val before = pictures(id)
+            val after = before.changed(change)
+            if (exists) dao.setPictures(id, after)
+            // New files that didn't make it (over the limit, or the garment or photo is gone) are unused too.
+            unused = after.takeIf { exists }.orEmpty().unusedFiles(before) + change.newFiles().filter { file -> !exists || after.none { file in it.files } }
         }
-        // Only after the row points at the new photo, so a crash in between never loses the garment's picture.
-        if (photoChanged) {
-            previous.photoFileName?.let { photos.delete(it) }
-            previous.cutoutFileName?.let { photos.delete(it) }
-        }
-        return existingId
+        unused.forEach { photos.delete(it) }
+    }
+
+    private fun PictureChange.newFiles(): List<String> = when (this) {
+        is PictureChange.Add -> photos
+        is PictureChange.SetCutout -> listOfNotNull(cutout)
+        is PictureChange.Delete, is PictureChange.MakePrimary -> emptyList()
     }
 
     override suspend fun rate(id: Long, change: RatingChange<GarmentAspect>) = ratings.rate(id, change)
 
     override val canCutOut: Boolean get() = backgroundRemover.isAvailable
 
-    override suspend fun cutOut(id: Long): CutoutResult {
-        val garment = dao.get(id) ?: return CutoutResult.NO_PHOTO
-        val photo = garment.photoFileName ?: return CutoutResult.NO_PHOTO
+    override suspend fun cutOut(id: Long, photo: String): CutoutResult {
+        if (pictures(id).none { it.photo == photo }) return CutoutResult.NO_PHOTO
         val bitmap = try {
             withContext(Dispatchers.IO) { photos.decode(photo) }
         } catch (e: Exception) {
@@ -114,7 +132,7 @@ internal class RoomGarmentRepository(
             return CutoutResult.FAILED
         }
         val result = when (val removal = backgroundRemover.removeBackground(bitmap)) {
-            is BackgroundRemoval.Done -> saveCutout(garment, removal.cutout)
+            is BackgroundRemoval.Done -> saveCutout(id, photo, removal.cutout)
             BackgroundRemoval.NothingFound -> CutoutResult.NOTHING_FOUND
             BackgroundRemoval.Unavailable -> CutoutResult.UNAVAILABLE
             is BackgroundRemoval.Failed -> {
@@ -126,7 +144,7 @@ internal class RoomGarmentRepository(
         return result
     }
 
-    private suspend fun saveCutout(garment: GarmentEntity, cutout: Bitmap): CutoutResult {
+    private suspend fun saveCutout(id: Long, photo: String, cutout: Bitmap): CutoutResult {
         val fileName = withContext(Dispatchers.Default) {
             val pixels = IntArray(cutout.width * cutout.height)
             cutout.getPixels(pixels, 0, cutout.width, 0, 0, cutout.width, cutout.height)
@@ -137,22 +155,14 @@ internal class RoomGarmentRepository(
                 cutout.recycle()
             }
         } ?: return CutoutResult.NOTHING_FOUND
-        dao.setCutout(garment.id, fileName)
-        garment.cutoutFileName?.let { photos.delete(it) }
+        changePictures(id, PictureChange.SetCutout(photo, fileName))
         return CutoutResult.DONE
     }
 
-    override suspend fun removeCutout(id: Long) {
-        val cutout = dao.get(id)?.cutoutFileName ?: return
-        dao.setCutout(id, null)
-        photos.delete(cutout)
-    }
-
     override suspend fun delete(id: Long) {
-        val garment = dao.get(id)
+        val files = pictures(id).flatMap { it.files }
         dao.delete(id)
-        garment?.photoFileName?.let { photos.delete(it) }
-        garment?.cutoutFileName?.let { photos.delete(it) }
+        files.forEach { photos.delete(it) }
     }
 
     private companion object {

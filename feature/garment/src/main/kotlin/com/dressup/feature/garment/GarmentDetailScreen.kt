@@ -1,18 +1,18 @@
 package com.dressup.feature.garment
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,7 +26,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,7 +52,6 @@ import com.dressup.core.model.GarmentDetails
 import com.dressup.core.model.GarmentField
 import com.dressup.core.model.RatingChange
 import com.dressup.core.ui.ColourSwatch
-import com.dressup.core.ui.GarmentPhoto
 import com.dressup.core.ui.AspectRatings
 import com.dressup.core.ui.OverallRating
 import com.dressup.core.ui.ReviewBlock
@@ -80,6 +78,7 @@ fun GarmentDetailRoute(
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state) { if (state == GarmentDetailUiState.Gone) onBack() }
+    val photoSource = rememberPhotoSource(viewModel::newCaptureUri, viewModel::addPhotos, viewModel::cameraMissing)
     GarmentDetailScreen(
         state = state,
         onBack = onBack,
@@ -88,8 +87,14 @@ fun GarmentDetailRoute(
                 DetailAction.Edit -> onEdit(garmentId)
                 DetailAction.Delete -> viewModel.delete()
                 is DetailAction.Rate -> viewModel.rate(action.change)
-                DetailAction.CutOut -> viewModel.cutOut()
-                DetailAction.UseOriginalPhoto -> viewModel.useOriginalPhoto()
+                is DetailAction.CutOut -> viewModel.cutOut(action.photo)
+                DetailAction.CutOutPrimary -> viewModel.cutOutPrimary()
+                is DetailAction.UseOriginalPhoto -> viewModel.useOriginalPhoto(action.photo)
+                is DetailAction.MakePrimary -> viewModel.makePrimary(action.photo)
+                is DetailAction.DeletePhoto -> viewModel.deletePhoto(action.photo)
+                DetailAction.TakePhoto -> photoSource.takePhoto()
+                DetailAction.PickPhotos -> photoSource.pickPhotos()
+                DetailAction.PhotoLimit -> viewModel.photoLimit()
                 DetailAction.MessageShown -> viewModel.messageShown()
                 DetailAction.LogWear -> onLogWear(garmentId)
                 is DetailAction.OpenEntry -> onOpenEntry(action.entryId)
@@ -102,8 +107,14 @@ sealed interface DetailAction {
     data object Edit : DetailAction
     data object Delete : DetailAction
     data class Rate(val change: RatingChange<GarmentAspect>) : DetailAction
-    data object CutOut : DetailAction
-    data object UseOriginalPhoto : DetailAction
+    data class CutOut(val photo: String) : DetailAction
+    data object CutOutPrimary : DetailAction
+    data class UseOriginalPhoto(val photo: String) : DetailAction
+    data class MakePrimary(val photo: String) : DetailAction
+    data class DeletePhoto(val photo: String) : DetailAction
+    data object TakePhoto : DetailAction
+    data object PickPhotos : DetailAction
+    data object PhotoLimit : DetailAction
     data object MessageShown : DetailAction
     data object LogWear : DetailAction
     data class OpenEntry(val entryId: Long) : DetailAction
@@ -115,7 +126,13 @@ fun GarmentDetailScreen(state: GarmentDetailUiState, onBack: () -> Unit, onActio
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val message = (state as? GarmentDetailUiState.Loaded)?.message
-    SnackbarMessage(snackbar, message?.let { stringResource(it.textRes) }) { onAction(DetailAction.MessageShown) }
+    SnackbarMessage(
+        snackbar = snackbar,
+        text = message?.let { stringResource(it.textRes) },
+        onShown = { onAction(DetailAction.MessageShown) },
+        actionLabel = stringResource(R.string.garment_remove_background).takeIf { message == DetailMessage.PRIMARY_HAS_BACKGROUND },
+        onAction = { onAction(DetailAction.CutOutPrimary) },
+    )
     Scaffold(
         topBar = {
             TopAppBar(
@@ -158,20 +175,11 @@ fun GarmentDetailScreen(state: GarmentDetailUiState, onBack: () -> Unit, onActio
 
 @Composable
 private fun GarmentDetails(state: GarmentDetailUiState.Loaded, onAction: (DetailAction) -> Unit) {
+    val pager = rememberPagerState { state.pictures.size }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f)) {
-            GarmentPhoto(
-                photo = state.picture,
-                placeholder = stringResource(R.string.garment_no_photo),
-                contentDescription = state.title,
-                isCutout = state.isCutout,
-                cutoutPadding = 12.dp,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (state.cuttingOut) CircularProgressIndicator(Modifier.align(Alignment.Center))
-        }
+        PhotoPager(state, pager, onAction)
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CutoutButton(state, onAction)
+            CutoutButton(state, primaryShown = pager.currentPage == 0, onAction)
             Heading(state)
             state.garment.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             Details(state.garment.details)
@@ -197,14 +205,15 @@ private fun GarmentDetails(state: GarmentDetailUiState.Loaded, onAction: (Detail
     }
 }
 
+/** Outfits look best with a cut-out, so the primary photo offers one until it has it. The ⋮ menu has it for any photo. */
 @Composable
-private fun CutoutButton(state: GarmentDetailUiState.Loaded, onAction: (DetailAction) -> Unit) {
-    when {
-        state.isCutout -> OutlinedButton(onClick = { onAction(DetailAction.UseOriginalPhoto) }, enabled = !state.cuttingOut) {
-            Text(stringResource(R.string.garment_show_original))
-        }
-        state.canCutOut -> FilledTonalButton(onClick = { onAction(DetailAction.CutOut) }, enabled = !state.cuttingOut) {
-            Text(stringResource(if (state.cuttingOut) R.string.garment_removing_background else R.string.garment_remove_background))
+private fun CutoutButton(state: GarmentDetailUiState.Loaded, primaryShown: Boolean, onAction: (DetailAction) -> Unit) {
+    val primary = state.pictures.firstOrNull() ?: return
+    if (!state.canCutOut || primary.isCutout) return
+    AnimatedVisibility(visible = primaryShown) {
+        FilledTonalButton(onClick = { onAction(DetailAction.CutOut(primary.photo)) }, enabled = state.cuttingOut == null) {
+            val working = state.cuttingOut == primary.photo
+            Text(stringResource(if (working) R.string.garment_removing_background else R.string.garment_remove_background))
         }
     }
 }
@@ -259,4 +268,8 @@ private val DetailMessage.textRes: Int
         DetailMessage.NOTHING_FOUND -> R.string.garment_cutout_nothing_found
         DetailMessage.UNAVAILABLE -> R.string.garment_cutout_unavailable
         DetailMessage.FAILED -> R.string.garment_cutout_failed
+        DetailMessage.PHOTO_FAILED -> R.string.garment_photo_failed
+        DetailMessage.PHOTO_LIMIT -> R.string.garment_photo_limit
+        DetailMessage.CAMERA_MISSING -> R.string.garment_camera_missing
+        DetailMessage.PRIMARY_HAS_BACKGROUND -> R.string.garment_primary_has_background
     }

@@ -1,5 +1,6 @@
 package com.dressup.core.data.testuser
 
+import com.dressup.core.data.backup.PhotoFile
 import com.dressup.core.data.backup.ProfileYaml
 import com.dressup.core.data.backup.halfStars
 import com.dressup.core.data.db.BUILT_IN_CATEGORIES
@@ -87,7 +88,7 @@ class TestWardrobeTest {
 
     @Test
     fun `as an export file, everything links up, reads back the same and keeps its ratings`() {
-        val pictures = garments.mapIndexed { i, g -> TestWardrobe.Pictures(g.picture?.let { "p$i.jpg" }, "c$i.png".takeIf { g.cutout }) }
+        val pictures = garments.mapIndexed { i, g -> TestWardrobe.Pictures(g.picture?.let { "p$i.jpg" }, "c$i.png".takeIf { g.cutout }, listOf(PhotoFile("m$i.jpg", "n$i.webp"))) }
         val file = TestWardrobe.toProfileFile(pictures, today = LocalDate.of(2026, 11, 24), now = 1_800_000_000_000)
 
         assertEquals(file, ProfileYaml.decode(ProfileYaml.encode(file)))
@@ -101,6 +102,7 @@ class TestWardrobeTest {
         assertEquals(garments.map { it.halfStars }.sortedBy { it }, file.garments.map { halfStars(it.rating) }.sortedBy { it })
         assertTrue(file.outfits.any { o -> o.items.any { it.locked } })
         assertTrue(file.garments.any { it.colours.size > 1 })
+        assertTrue(file.garments.all { it.morePhotos.single().photo.startsWith("images/") })
         assertTrue(file.garments.any { it.size != null && it.brand != null && it.bought != null && it.tags.size > 1 })
     }
 }

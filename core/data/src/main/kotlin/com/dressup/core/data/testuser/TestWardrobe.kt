@@ -6,6 +6,7 @@ import com.dressup.core.data.backup.DiaryFile
 import com.dressup.core.data.backup.GarmentFile
 import com.dressup.core.data.backup.OutfitFile
 import com.dressup.core.data.backup.OutfitItemFile
+import com.dressup.core.data.backup.PhotoFile
 import com.dressup.core.data.backup.ProfileFile
 import com.dressup.core.data.backup.ProfileImporter
 import com.dressup.core.data.backup.ProfileInfo
@@ -336,12 +337,12 @@ internal object TestWardrobe {
         val pictures = garments.map { paintPictures(data, it) }
         val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         val file = toProfileFile(pictures, today, now)
-        val stored = pictures.flatMap { listOfNotNull(it.photo, it.cutout) }.associateBy(::zipPath)
+        val stored = pictures.flatMap { p -> listOfNotNull(p.photo, p.cutout) + p.more.flatMap { listOfNotNull(it.photo, it.cutout) } }.associateBy(::zipPath)
         ProfileImporter.fill(data, file, stored, now)
     }
 
     /** The pictures drawn for one garment, as the files they were saved as. */
-    internal data class Pictures(val photo: String? = null, val cutout: String? = null)
+    internal data class Pictures(val photo: String? = null, val cutout: String? = null, val more: List<PhotoFile> = emptyList())
 
     /**
      * The test wardrobe as an export file. [pictures] are the [garments]' pictures, in the same order. The garments
@@ -365,6 +366,7 @@ internal object TestWardrobe {
                 colours = garment.colours.map { it.key },
                 photo = picture.photo?.let(::zipPath),
                 cutout = picture.cutout?.let(::zipPath),
+                morePhotos = picture.more.map { PhotoFile(zipPath(it.photo), it.cutout?.let(::zipPath)) },
                 rating = stars(garment.halfStars),
                 aspects = garment.aspects.map { (aspect, halfStars) -> aspect.key to stars(halfStars)!! }.toMap(),
                 review = garment.review,
@@ -419,9 +421,19 @@ internal object TestWardrobe {
         val picture = garment.picture ?: return Pictures()
         return Pictures(
             photo = TestPicturePainter.paint(picture).saveWith(data.photoFiles::save),
-            cutout = if (garment.cutout) cropped(TestPicturePainter.paintCutout(picture)).saveWith(data.photoFiles::saveCutout) else null,
+            cutout = if (garment.cutout) paintCutout(data, picture) else null,
+            more = MORE_BACKDROPS.take(MORE_PHOTOS[garment.key] ?: 0).mapIndexed { index, backdrop ->
+                val other = picture.copy(backdrop = backdrop)
+                PhotoFile(
+                    photo = TestPicturePainter.paint(other).saveWith(data.photoFiles::save),
+                    cutout = if (index % 2 == 1) paintCutout(data, other) else null,
+                )
+            },
         )
     }
+
+    private fun paintCutout(data: DressUpData, picture: Picture): String =
+        cropped(TestPicturePainter.paintCutout(picture)).saveWith(data.photoFiles::saveCutout)
 
     /** Crops a drawn cut-out the same way a real one is cropped (RoomGarmentRepository). */
     private fun cropped(bitmap: Bitmap): Bitmap {
@@ -434,6 +446,10 @@ internal object TestWardrobe {
     private fun Bitmap.saveWith(save: (Bitmap) -> String): String = save(this).also { recycle() }
 
     private fun colour(colour: GarmentColour): Int = colour.argb.toInt()
+
+    /** How many photos these garments (by key) have besides the primary one; every second of them has a cut-out. */
+    private val MORE_PHOTOS = mapOf("favourite-sweater" to 3, "denim-jacket" to 1, "white-sneakers" to 2)
+    private val MORE_BACKDROPS = listOf(STONE, PLUM, SAND)
 
     private const val TEST_USER_NAME = "Test user"
     private const val DAY_MILLIS = 24L * 60 * 60 * 1000
