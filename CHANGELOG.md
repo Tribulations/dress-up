@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A photo being taken could be lost when the phone's storage was nearly full: Android may empty the app's cache while
+  the camera is open, so the camera now writes to the app's own files instead.
+
 ### Documentation
 - BRAINSTORMING: the idea of several photos per garment.
 

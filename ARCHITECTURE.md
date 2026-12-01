@@ -169,7 +169,7 @@ those go into an export.
 
 ### 7.1 Add or edit a garment (built in v0.1.0)
 
-1. **Take photo** opens the camera app with a FileProvider URI in `cache/captures/` (`PhotoStorage.newCaptureUri`).
+1. **Take photo** opens the camera app with a FileProvider URI in `files/captures/` (`PhotoStorage.newCaptureUri`; until v0.2.4 in the cache, which Android may clear at any time).
    **From gallery** opens the system photo picker instead.
 2. The result is imported at once: decoded with `ImageDecoder` (applies the EXIF rotation), downscaled, written to
    `files/photos/<uuid>.jpg`.

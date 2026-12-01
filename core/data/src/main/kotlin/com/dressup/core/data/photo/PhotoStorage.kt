@@ -37,7 +37,9 @@ interface PhotoStorage {
 /** [relativeDir] is the profile's photo folder inside `filesDir` (ProfilePaths). */
 internal class FilePhotoStorage(private val context: Context, private val relativeDir: String) : PhotoStorage {
     private val photoDir get() = File(context.filesDir, relativeDir).apply { mkdirs() }
-    private val captureDir get() = File(context.cacheDir, "captures").apply { mkdirs() }
+
+    /** Not in the cache: Android may clear that while the camera is open when storage runs low, losing the new photo. */
+    private val captureDir get() = File(context.filesDir, "captures").apply { mkdirs() }
 
     override fun newCaptureUri(): Uri {
         captureDir.listFiles()?.forEach { it.delete() } // only the latest capture is ever needed
